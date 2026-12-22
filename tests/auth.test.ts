@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach } from "vitest";
-import { lastOtpFor, lastResetToken, makeUser, mails, PASSWORD, uniq } from "./helpers";
+import { lastOtpFor, lastResetToken, makeUser, mails, PASSWORD, restoreTestMailTransport, uniq } from "./helpers";
+import { setMailTransportForTests } from "@/lib/mail";
 import { prisma } from "@/lib/db";
 import {
   loginStep1,
@@ -151,6 +152,24 @@ describe("UC-02/03 login with OTP", () => {
     const logs = await prisma.auditLog.findMany({ where: { actorUserId: u.id } });
     expect(logs.map((l) => l.action)).toEqual(expect.arrayContaining(["LOGIN_FAILED", "LOGIN_SUCCESS"]));
     expect(JSON.stringify(logs)).not.toContain(PASSWORD);
+  });
+  it("fails loudly and cancels the challenge when OTP email delivery fails", async () => {
+    const u = await makeUser("STUDENT");
+    setMailTransportForTests({
+      async send() {
+        throw new Error("SMTP connection refused");
+      },
+    });
+    try {
+      await expect(loginStep1(u.email, PASSWORD)).rejects.toMatchObject({ status: 503, code: "EMAIL_DELIVERY_FAILED" });
+      const ch = await prisma.otpChallenge.findFirstOrThrow({
+        where: { userId: u.id, purpose: "LOGIN" },
+        orderBy: { createdAt: "desc" },
+      });
+      expect(ch.cancelledAt).not.toBeNull();
+    } finally {
+      restoreTestMailTransport();
+    }
   });
 });
 

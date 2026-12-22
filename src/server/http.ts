@@ -10,7 +10,7 @@ type PublicCtx = { req: Request; params: Record<string, string> };
 function assertSameOrigin(req: Request) {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;
   const origin = req.headers.get("origin");
-  const host = req.headers.get("host");
+  const host = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() || req.headers.get("host");
   let ok = false;
   try {
     ok = !!origin && !!host && new URL(origin).host === host;

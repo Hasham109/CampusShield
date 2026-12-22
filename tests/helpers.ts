@@ -11,11 +11,15 @@ import type { Role } from "@prisma/client";
 
 export type Mail = { to: string; subject: string; body: string };
 export const mails: Mail[] = [];
-setMailTransportForTests({
-  async send(m) {
+const defaultTransport = {
+  async send(m: { to: string; subject: string; body: string }) {
     mails.push({ to: m.to, subject: m.subject, body: m.body });
   },
-});
+};
+export function restoreTestMailTransport() {
+  setMailTransportForTests(defaultTransport);
+}
+restoreTestMailTransport();
 
 export const PASSWORD = "Correct-Horse-9";
 let n = 0;

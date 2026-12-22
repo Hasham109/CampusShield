@@ -54,13 +54,28 @@ async function issueOtp(user: Pick<User, "id" | "email" | "name">, purpose: OtpP
     data: { userId: user.id, purpose, codeHash: hashOtp(code, user.id, purpose), expiresAt },
   });
   const what = purpose === "LOGIN" ? "sign-in" : "account verification";
-  await sendMail({
+  const mail = await sendMail({
     type: purpose === "LOGIN" ? "OTP_LOGIN" : "OTP_REGISTRATION",
     to: user.email,
     subject: `Your CampusShield ${what} code`,
     body: `Your CampusShield ${what} code is ${code}. It expires in ${Math.round(env().OTP_TTL_SECONDS / 60)} minutes. If you did not request it, ignore this email.`,
     sensitive: true,
   });
+  if (mail.status === "FAILED") {
+    await prisma.otpChallenge.update({ where: { id: ch.id }, data: { cancelledAt: new Date() } });
+    await audit({
+      actorUserId: user.id,
+      action: `OTP_${purpose}_DELIVERY_FAILED`,
+      entityType: "User",
+      entityId: user.id,
+      outcome: "FAILURE",
+    });
+    throw new AppError(
+      503,
+      "EMAIL_DELIVERY_FAILED",
+      "Could not send the verification code email. Please check email configuration and try again.",
+    );
+  }
   return ch;
 }
 

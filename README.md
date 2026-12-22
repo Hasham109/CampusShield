@@ -65,10 +65,26 @@ In development (`EMAIL_PROVIDER=development`), OTP codes, password reset links, 
 
 ### Bootstrap a Production Admin
 
-Public Admin registration is never exposed. Create an Admin via CLI:
+Public Admin registration is never exposed. Create an Admin via CLI (using your production `DATABASE_URL`):
 ```bash
 ADMIN_EMAIL=admin@your-university.edu.pk ADMIN_PASSWORD="your-strong-password" npm run admin:create
 ```
+
+## Deploying on Vercel (Prisma Database + SMTP OTP)
+
+1. **Connect a Prisma Postgres (or PostgreSQL) database** in Vercel so `DATABASE_URL` (and optionally `DIRECT_URL` / `POSTGRES_URL`) is injected. Both direct `postgresql://` URLs and Prisma Accelerate `prisma+postgres://` URLs are supported (`@prisma/extension-accelerate`).
+2. **Set these Vercel Environment Variables (Production):**
+   - `DATABASE_URL` (set by Prisma/Postgres integration)
+   - `SESSION_SECRET` (random 32+ character string)
+   - `APP_URL` (`https://your-app.vercel.app`)
+   - `UNIVERSITY_EMAIL_DOMAINS` (comma-separated allowed domains for student registration, e.g. `your-university.edu.pk` or `gmail.com` for testing)
+   - `EMAIL_PROVIDER=smtp`
+   - `EMAIL_FROM` (e.g. `CampusShield <your-sender@gmail.com>`)
+   - `SMTP_HOST` (e.g. `smtp.gmail.com`, `smtp.resend.com`, `smtp-relay.brevo.com`)
+   - `SMTP_PORT` (`587` with `SMTP_SECURE=false`, or `465` with `SMTP_SECURE=true`)
+   - `SMTP_USER` and `SMTP_PASSWORD` (e.g. Gmail App Password or provider SMTP API key)
+3. **Build & migrations:** Vercel automatically runs `npm run vercel-build` ([`scripts/vercel-build.mjs`](scripts/vercel-build.mjs)), which runs `prisma generate`, `prisma migrate deploy`, and `next build`.
+4. **Create your first Admin & verify:** Run `npm run admin:create` locally with `DATABASE_URL` pointing to your live database, then open `/api/health` on your Vercel URL to verify DB and SMTP configuration.
 
 ## Verification Commands
 
@@ -90,6 +106,6 @@ npm run build
 ## Known Limitations & Anonymity Boundary
 
 - **Application-level anonymity:** `ComplaintOwner` isolates complainant identity from Warden and Admin queries, DTOs, reports, PDFs, audit logs, and staff notifications. However, ordinary relational masking does not prevent a privileged database operator with direct SQL access from joining `ComplaintOwner`.
-- **Email delivery:** Only the development file-backed adapter (`storage/dev-mail`) is implemented; `EMAIL_PROVIDER=smtp` is an explicit placeholder boundary that fails loudly if enabled without wiring a real SMTP client.
+- **File uploads on serverless hosts:** On Vercel (`VERCEL=1`), attachments are written to `/tmp/campusshield-uploads`, which is ephemeral across serverless invocations. Configure S3/object storage before relying on persistent complaint attachments in serverless production.
 - **Image EXIF / Malware scanning:** Attachments are validated by magic bytes and size (5 MB max) and stored privately outside `public/`. EXIF metadata is not stripped and no antivirus scanner is integrated.
 - **Browser E2E tests:** Automated Vitest unit and PostgreSQL-backed integration tests cover UC-01–UC-13, while Playwright browser E2E tests are not yet added.

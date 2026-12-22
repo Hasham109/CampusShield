@@ -1,12 +1,11 @@
 /* Deterministic DEMO data with clearly fake people. Refuses to run in production. */
-import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
+import { prisma } from "../src/lib/db";
 
 if (process.env.NODE_ENV === "production") {
   console.error("Refusing to seed in production.");
   process.exit(1);
 }
-const prisma = new PrismaClient();
 
 async function main() {
   const password = process.env.SEED_PASSWORD;

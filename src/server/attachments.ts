@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import { env } from "@/lib/env";
 import { badRequest } from "./errors";
 
-export const UPLOAD_DIR = () => path.join(process.cwd(), "storage", "uploads");
+export const UPLOAD_DIR = () =>
+  process.env.VERCEL === "1"
+    ? path.join("/tmp", "campusshield-uploads")
+    : path.join(process.cwd(), "storage", "uploads");
 
 export type DetectedImage = { mime: "image/jpeg" | "image/png" | "image/webp"; ext: "jpg" | "png" | "webp" };
 

@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import nodemailer, { type Transporter } from "nodemailer";
 import { prisma } from "./db";
 import { env } from "./env";
 
@@ -28,10 +29,32 @@ const devTransport: MailTransport = {
   },
 };
 
-/** Boundary for a production provider. Intentionally not implemented: configure and test one before launch. */
+let smtpClient: Transporter | null = null;
+function getSmtpClient() {
+  if (smtpClient) return smtpClient;
+  const cfg = env();
+  const port = cfg.SMTP_PORT!;
+  const secure = cfg.SMTP_SECURE ? cfg.SMTP_SECURE === "true" : port === 465;
+  smtpClient = nodemailer.createTransport({
+    host: cfg.SMTP_HOST!,
+    port,
+    secure,
+    auth: {
+      user: cfg.SMTP_USER!,
+      pass: cfg.SMTP_PASSWORD!,
+    },
+  });
+  return smtpClient;
+}
+
 const smtpTransport: MailTransport = {
-  async send() {
-    throw new Error("SMTP transport is not implemented in this prototype");
+  async send(msg) {
+    await getSmtpClient().sendMail({
+      from: msg.from,
+      to: msg.to,
+      subject: msg.subject,
+      text: msg.body,
+    });
   },
 };
 
