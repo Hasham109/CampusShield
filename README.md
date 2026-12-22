@@ -1,0 +1,95 @@
+# CampusShield
+
+University and hostel complaint-management portal built as a Next.js + PostgreSQL modular monolith.
+
+> **Requirement boundary:** UC-01 through UC-12 are source requirements from *CampusShield – Use Cases and Use Case Diagram*. UC-13 through UC-25 are proposed extensions. Currently **Release 1 (UC-01–UC-13)** is implemented and verified; Release 2 (UC-14–UC-19, UC-24) and Release 3 (UC-20–UC-23, UC-25) are planned in [docs/requirements-traceability.md](docs/requirements-traceability.md).
+
+## Features (Release 1)
+
+- **Students:** Register with university email domain and roll-number uniqueness checks + email OTP activation (UC-01), submit normal or anonymous complaints with optional JPEG/PNG/WebP image upload and non-sequential tracking ID (UC-04, UC-05), track status history (UC-06), submit 1–5 feedback or reopen resolved complaints (UC-07).
+- **Wardens:** View and filter only complaints currently assigned to them, inspect authorized attachments and history, and update status (`In Progress` / `Resolved`) with required remarks (UC-08, UC-09).
+- **Admins:** Assign and reassign complaints with preserved assignment history (UC-10), manage Warden accounts, block/unblock/deactivate users, manage complaint categories with open-complaint deletion protection (UC-11), view reports with PDF export and append-only audit logs (UC-12).
+- **Security across all roles:** Mandatory password + 6-digit email OTP login (UC-02, UC-03), 5-attempt / 15-minute lockout, 3-attempt OTP challenge cancellation, Argon2id password hashing, HMAC-hashed HttpOnly session cookies, single-use password reset with session revocation (UC-13), server-side RBAC + IDOR protection, and isolated `ComplaintOwner` table for anonymous complaint privacy.
+
+## Tech Stack
+
+- **Framework:** Next.js 15 (App Router, TypeScript)
+- **Database & ORM:** PostgreSQL + Prisma 6
+- **Validation & Security:** Zod, `@node-rs/argon2`, `pdfkit`
+- **Testing:** Vitest + `embedded-postgres` (real PostgreSQL per test run)
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+2. **Configure environment:**
+   Copy `.env.example` to `.env` and set a random 32+ character `SESSION_SECRET` and `SEED_PASSWORD`:
+   ```bash
+   cp .env.example .env
+   ```
+3. **Start PostgreSQL:**
+   Either use the bundled local PostgreSQL server (no Docker or system Postgres required):
+   ```bash
+   npm run db:dev
+   ```
+   Or start Docker PostgreSQL:
+   ```bash
+   docker compose up -d
+   ```
+4. **Apply migrations and generate Prisma client:**
+   ```bash
+   npx prisma generate
+   npx prisma migrate deploy
+   ```
+5. **Seed demo data (development only):**
+   ```bash
+   npm run db:seed
+   ```
+6. **Start the dev server:**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
+
+## Demo Credentials & Dev Mail Inbox
+
+When seeded with `.env` (`UNIVERSITY_EMAIL_DOMAINS=university.example.test`):
+- **Admin:** `admin@university.example.test`
+- **Wardens:** `warden1@university.example.test`, `warden2@university.example.test`
+- **Students:** `student1@university.example.test`, `student2@university.example.test`, `student3@university.example.test`
+- **Password:** value of `SEED_PASSWORD` in `.env`
+
+In development (`EMAIL_PROVIDER=development`), OTP codes, password reset links, and status alerts are written to `storage/dev-mail/` and can be viewed at [`/dev/mail`](http://localhost:3000/dev/mail).
+
+### Bootstrap a Production Admin
+
+Public Admin registration is never exposed. Create an Admin via CLI:
+```bash
+ADMIN_EMAIL=admin@your-university.edu.pk ADMIN_PASSWORD="your-strong-password" npm run admin:create
+```
+
+## Verification Commands
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+## Documentation
+
+- [Requirements Traceability (UC-01–UC-25)](docs/requirements-traceability.md)
+- [Architecture & Sequence Diagrams](docs/architecture.md)
+- [Entity-Relationship Diagram](docs/erd.md)
+- [Threat Model](docs/threat-model.md)
+
+## Known Limitations & Anonymity Boundary
+
+- **Application-level anonymity:** `ComplaintOwner` isolates complainant identity from Warden and Admin queries, DTOs, reports, PDFs, audit logs, and staff notifications. However, ordinary relational masking does not prevent a privileged database operator with direct SQL access from joining `ComplaintOwner`.
+- **Email delivery:** Only the development file-backed adapter (`storage/dev-mail`) is implemented; `EMAIL_PROVIDER=smtp` is an explicit placeholder boundary that fails loudly if enabled without wiring a real SMTP client.
+- **Image EXIF / Malware scanning:** Attachments are validated by magic bytes and size (5 MB max) and stored privately outside `public/`. EXIF metadata is not stripped and no antivirus scanner is integrated.
+- **Browser E2E tests:** Automated Vitest unit and PostgreSQL-backed integration tests cover UC-01–UC-13, while Playwright browser E2E tests are not yet added.

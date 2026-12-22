@@ -1,0 +1,261 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  WARDEN
+  ADMIN
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  BLOCKED
+  DISABLED
+}
+
+enum ComplaintStatus {
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum OtpPurpose {
+  LOGIN
+  REGISTRATION
+}
+
+enum MailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model User {
+  id                     String        @id @default(uuid())
+  name                   String
+  email                  String        @unique
+  rollNumber             String?       @unique
+  hostel                 String?
+  department             String?
+  passwordHash           String
+  role                   Role
+  accountStatus          AccountStatus @default(PENDING_VERIFICATION)
+  emailVerifiedAt        DateTime?
+  failedPasswordAttempts Int           @default(0)
+  lockedUntil            DateTime?
+  lastLoginAt            DateTime?
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  sessions            Session[]
+  otpChallenges       OtpChallenge[]
+  resetTokens         PasswordResetToken[]
+  ownedComplaints     ComplaintOwner[]
+  assignmentsReceived ComplaintAssignment[] @relation("AssignedWarden")
+  assignmentsMade     ComplaintAssignment[] @relation("AssignedBy")
+  currentComplaints   Complaint[]           @relation("CurrentWarden")
+  statusChanges       ComplaintStatusHistory[]
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  complaints Complaint[]
+}
+
+model Complaint {
+  id               String          @id @default(uuid())
+  trackingId       String          @unique
+  categoryId       String
+  title            String
+  description      String
+  status           ComplaintStatus @default(PENDING)
+  isAnonymous      Boolean         @default(false)
+  currentWardenId  String?
+  resolutionCycle  Int             @default(1)
+  firstResolvedAt  DateTime?
+  resolvedAt       DateTime?
+  closedAt         DateTime?
+  version          Int             @default(0)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  category      Category                 @relation(fields: [categoryId], references: [id])
+  currentWarden User?                    @relation("CurrentWarden", fields: [currentWardenId], references: [id])
+  owner         ComplaintOwner?
+  assignments   ComplaintAssignment[]
+  history       ComplaintStatusHistory[]
+  attachments   Attachment[]
+  feedback      Feedback[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([currentWardenId])
+  @@index([createdAt])
+}
+
+// Privacy boundary: the ONLY link between a complaint and the student who filed it.
+// Never include/join this table in staff-facing (Warden/Admin) queries for anonymous complaints.
+model ComplaintOwner {
+  complaintId String   @id
+  studentId   String
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+  student   User      @relation(fields: [studentId], references: [id])
+
+  @@index([studentId])
+}
+
+model ComplaintAssignment {
+  id                 String    @id @default(uuid())
+  complaintId        String
+  wardenId           String
+  assignedByAdminId  String
+  assignedAt         DateTime  @default(now())
+  endedAt            DateTime?
+  reassignmentReason String?
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+  warden    User      @relation("AssignedWarden", fields: [wardenId], references: [id])
+  assignedBy User     @relation("AssignedBy", fields: [assignedByAdminId], references: [id])
+
+  @@index([complaintId])
+  @@index([wardenId])
+}
+
+model ComplaintStatusHistory {
+  id              String           @id @default(uuid())
+  complaintId     String
+  oldStatus       ComplaintStatus?
+  newStatus       ComplaintStatus
+  remark          String?
+  studentVisible  Boolean          @default(true)
+  changedByUserId String
+  changedAt       DateTime         @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+  changedBy User      @relation(fields: [changedByUserId], references: [id])
+
+  @@index([complaintId, changedAt])
+}
+
+model Attachment {
+  id               String   @id @default(uuid())
+  complaintId      String
+  storageKey       String   @unique
+  originalFileName String
+  mimeType         String
+  sizeBytes        Int
+  uploadedAt       DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+
+  @@index([complaintId])
+}
+
+model Feedback {
+  id          String   @id @default(uuid())
+  complaintId String
+  cycle       Int
+  rating      Int
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  complaint Complaint @relation(fields: [complaintId], references: [id])
+
+  @@unique([complaintId, cycle])
+}
+
+model OtpChallenge {
+  id           String     @id @default(uuid())
+  userId       String
+  purpose      OtpPurpose
+  codeHash     String
+  expiresAt    DateTime
+  attemptCount Int        @default(0)
+  consumedAt   DateTime?
+  cancelledAt  DateTime?
+  createdAt    DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, purpose])
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  sessionTokenHash String    @unique
+  expiresAt        DateTime
+  lastSeenAt       DateTime  @default(now())
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id         String    @id @default(uuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  action      String
+  entityType  String?
+  entityId    String?
+  outcome     String   @default("SUCCESS")
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([actorUserId])
+}
+
+// Durable mail record. In development the "inbox" page reads from here.
+model NotificationOutbox {
+  id            String     @id @default(uuid())
+  type          String
+  recipient     String
+  subject       String
+  body          String
+  status        MailStatus @default(QUEUED)
+  attemptCount  Int        @default(0)
+  lastError     String?
+  nextAttemptAt DateTime   @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@index([status, nextAttemptAt])
+}
+
+model RateLimit {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+}

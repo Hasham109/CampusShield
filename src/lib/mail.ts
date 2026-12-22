@@ -1,0 +1,110 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { prisma } from "./db";
+import { env } from "./env";
+
+export type MailInput = {
+  type: string;
+  to: string;
+  subject: string;
+  body: string;
+  /** Sensitive bodies (OTP, reset links) are delivered immediately and never persisted in the outbox. */
+  sensitive?: boolean;
+};
+
+export interface MailTransport {
+  send(msg: { to: string; subject: string; body: string; from: string }): Promise<void>;
+}
+
+export const DEV_MAIL_DIR = path.join(process.cwd(), "storage", "dev-mail");
+
+/** Development-only "mail catcher": writes messages to storage/dev-mail instead of sending. */
+const devTransport: MailTransport = {
+  async send(msg) {
+    await mkdir(DEV_MAIL_DIR, { recursive: true });
+    const file = path.join(DEV_MAIL_DIR, `${Date.now()}-${randomUUID()}.json`);
+    await writeFile(file, JSON.stringify({ ...msg, at: new Date().toISOString() }, null, 2));
+  },
+};
+
+/** Boundary for a production provider. Intentionally not implemented: configure and test one before launch. */
+const smtpTransport: MailTransport = {
+  async send() {
+    throw new Error("SMTP transport is not implemented in this prototype");
+  },
+};
+
+let override: MailTransport | null = null;
+export function setMailTransportForTests(t: MailTransport | null) {
+  override = t;
+}
+function transport(): MailTransport {
+  if (override) return override;
+  return env().EMAIL_PROVIDER === "smtp" ? smtpTransport : devTransport;
+}
+
+/** Queue + attempt delivery. Never throws to callers: delivery problems are recorded, not hidden. */
+export async function sendMail(input: MailInput): Promise<{ id: string; status: "SENT" | "FAILED" }> {
+  const row = await prisma.notificationOutbox.create({
+    data: {
+      type: input.type,
+      recipient: input.to,
+      subject: input.subject,
+      body: input.sensitive ? "[sensitive content - delivered directly, not stored]" : input.body,
+    },
+  });
+  try {
+    await transport().send({ to: input.to, subject: input.subject, body: input.body, from: env().EMAIL_FROM });
+    await prisma.notificationOutbox.update({
+      where: { id: row.id },
+      data: { status: "SENT", sentAt: new Date(), attemptCount: 1 },
+    });
+    return { id: row.id, status: "SENT" };
+  } catch (e) {
+    await prisma.notificationOutbox.update({
+      where: { id: row.id },
+      data: {
+        status: "FAILED",
+        attemptCount: 1,
+        lastError: (e as Error).message.slice(0, 300),
+        nextAttemptAt: new Date(Date.now() + 5 * 60_000),
+      },
+    });
+    return { id: row.id, status: "FAILED" };
+  }
+}
+
+/** Retry failed non-sensitive messages (call from a cron/Admin action). */
+export async function retryFailedMail(limit = 20): Promise<number> {
+  const rows = await prisma.notificationOutbox.findMany({
+    where: {
+      status: "FAILED",
+      attemptCount: { lt: 5 },
+      nextAttemptAt: { lte: new Date() },
+      NOT: { body: { startsWith: "[sensitive" } },
+    },
+    take: limit,
+  });
+  let sent = 0;
+  for (const r of rows) {
+    try {
+      await transport().send({ to: r.recipient, subject: r.subject, body: r.body, from: env().EMAIL_FROM });
+      await prisma.notificationOutbox.update({
+        where: { id: r.id },
+        data: { status: "SENT", sentAt: new Date(), attemptCount: { increment: 1 } },
+      });
+      sent++;
+    } catch (e) {
+      await prisma.notificationOutbox.update({
+        where: { id: r.id },
+        data: {
+          attemptCount: { increment: 1 },
+          lastError: (e as Error).message.slice(0, 300),
+          nextAttemptAt: new Date(Date.now() + 15 * 60_000),
+        },
+      });
+    }
+  }
+  return sent;
+}
