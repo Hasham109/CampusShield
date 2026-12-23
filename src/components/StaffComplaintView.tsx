@@ -30,14 +30,21 @@ export function StaffComplaintView({ c, statusEndpoint }: { c: C; statusEndpoint
         </p>
         <p style={{ whiteSpace: "pre-wrap" }}>{c.description}</p>
         {c.attachments.length > 0 && (
-          <p>
-            Attachments:{" "}
+          <div className="attachment-grid">
             {c.attachments.map((a) => (
-              <a key={a.id} href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">
-                {a.originalFileName}
-              </a>
+              <figure key={a.id} className="attachment-card">
+                <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/attachments/${a.id}`} alt={a.originalFileName} className="attachment-img" />
+                </a>
+                <figcaption className="small muted">
+                  <a href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">
+                    {a.originalFileName}
+                  </a>
+                </figcaption>
+              </figure>
             ))}
-          </p>
+          </div>
         )}
       </div>
       <h2>Status history &amp; remarks</h2>

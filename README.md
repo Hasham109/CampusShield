@@ -106,6 +106,6 @@ npm run build
 ## Known Limitations & Anonymity Boundary
 
 - **Application-level anonymity:** `ComplaintOwner` isolates complainant identity from Warden and Admin queries, DTOs, reports, PDFs, audit logs, and staff notifications. However, ordinary relational masking does not prevent a privileged database operator with direct SQL access from joining `ComplaintOwner`.
-- **File uploads on serverless hosts:** On Vercel (`VERCEL=1`), attachments are written to `/tmp/campusshield-uploads`, which is ephemeral across serverless invocations. Configure S3/object storage before relying on persistent complaint attachments in serverless production.
+- **File uploads on serverless hosts:** Complaint image attachments (up to 5 MB) are stored as private `BYTEA` blobs in PostgreSQL so they persist reliably across serverless instances without a separate bucket (note: Vercel caps serverless request bodies around 4.5 MB). Configure S3/object storage if larger or high-volume media uploads are needed later.
 - **Image EXIF / Malware scanning:** Attachments are validated by magic bytes and size (5 MB max) and stored privately outside `public/`. EXIF metadata is not stripped and no antivirus scanner is integrated.
 - **Browser E2E tests:** Automated Vitest unit and PostgreSQL-backed integration tests cover UC-01–UC-13, while Playwright browser E2E tests are not yet added.

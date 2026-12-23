@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import type { ComplaintStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -6,7 +7,7 @@ import { sendMail } from "@/lib/mail";
 import { generateTrackingId } from "@/lib/crypto";
 import { rateLimit } from "@/lib/ratelimit";
 import { badRequest, conflict, forbidden, notFound, tooMany } from "./errors";
-import { saveUpload, validateUpload } from "./attachments";
+import { validateUpload } from "./attachments";
 import { canGiveFeedback, isStaffTransitionAllowed, STATUS_LABEL, validRating } from "./workflow";
 import { zodFields } from "./auth";
 
@@ -109,7 +110,7 @@ export async function createComplaint(student: Actor, raw: unknown, file?: File 
     throw badRequest("Please fix the highlighted fields", { categoryId: "Choose an active category" });
 
   const upload = file && file.size > 0 ? await validateUpload(file) : null;
-  const storageKey = upload ? await saveUpload(upload) : null;
+  const storageKey = upload ? `${randomUUID()}.${upload.image.ext}` : null;
 
   let created: { id: string; trackingId: string } | null = null;
   for (let attempt = 0; attempt < 5 && !created; attempt++) {
@@ -141,6 +142,7 @@ export async function createComplaint(student: Actor, raw: unknown, file?: File 
               storageKey,
               mimeType: upload.image.mime,
               sizeBytes: upload.buffer.length,
+              data: new Uint8Array(upload.buffer),
               // Anonymous complaints never keep the original filename (it can identify the author).
               originalFileName: d.isAnonymous ? `attachment.${upload.image.ext}` : upload.displayName,
             },
@@ -332,6 +334,7 @@ export async function authorizeAttachment(user: Actor, attachmentId: string) {
       storageKey: true,
       mimeType: true,
       originalFileName: true,
+      data: true,
       complaint: { select: { id: true, currentWardenId: true, owner: { select: { studentId: true } } } },
     },
   });
@@ -351,7 +354,12 @@ export async function authorizeAttachment(user: Actor, attachmentId: string) {
     });
     throw notFound();
   }
-  return { storageKey: a.storageKey, mimeType: a.mimeType, fileName: a.originalFileName };
+  return {
+    storageKey: a.storageKey,
+    mimeType: a.mimeType,
+    fileName: a.originalFileName,
+    data: a.data ? Buffer.from(a.data) : null,
+  };
 }
 
 // ---------------- UC-09 Update status ----------------

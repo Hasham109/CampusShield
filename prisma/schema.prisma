@@ -159,6 +159,7 @@ model Attachment {
   originalFileName String
   mimeType         String
   sizeBytes        Int
+  data             Bytes?
   uploadedAt       DateTime @default(now())
 
   complaint Complaint @relation(fields: [complaintId], references: [id])

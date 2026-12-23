@@ -1,10 +1,20 @@
 import { authed } from "@/server/http";
 import { authorizeAttachment } from "@/server/complaints";
 import { readUpload } from "@/server/attachments";
+import { notFound } from "@/server/errors";
 
 export const GET = authed(["STUDENT", "WARDEN", "ADMIN"], async ({ user, params }) => {
   const a = await authorizeAttachment(user, params.id);
-  const buf = await readUpload(a.storageKey);
+  let buf: Buffer;
+  if (a.data) {
+    buf = a.data;
+  } else {
+    try {
+      buf = await readUpload(a.storageKey);
+    } catch {
+      throw notFound("Attachment file is no longer available");
+    }
+  }
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": a.mimeType,

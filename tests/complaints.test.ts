@@ -99,9 +99,11 @@ describe("UC-04 submit complaint", () => {
     await expect(authorizeAttachment(actor(w.w1), att.id)).rejects.toMatchObject({ status: 404 }); // unassigned warden
     await expect(authorizeAttachment(actor(w.other), att.id)).rejects.toMatchObject({ status: 404 });
     await expect(authorizeAttachment(actor(w.student), att.id)).resolves.toBeTruthy();
-    await expect(authorizeAttachment(actor(w.admin), att.id)).resolves.toBeTruthy();
+    const authAdmin = await authorizeAttachment(actor(w.admin), att.id);
+    expect(authAdmin.data?.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]))).toBe(true);
     await assignComplaint(actor(w.admin), c.id, w.w1.id);
-    await expect(authorizeAttachment(actor(w.w1), att.id)).resolves.toBeTruthy();
+    const authWarden = await authorizeAttachment(actor(w.w1), att.id);
+    expect(authWarden.data?.length).toBe(11);
   });
 });
 
