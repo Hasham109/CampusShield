@@ -17,17 +17,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <p>
-        <Link href="/student/complaints">? My complaints</Link>
+        <Link href="/student/complaints">← My complaints</Link>
       </p>
       <h1>
         {c.title} {c.isAnonymous && <AnonBadge />}
       </h1>
       <div className="card">
         <p>
-          <strong>Tracking ID:</strong> {c.trackingId} � <StatusBadge status={c.status} />
+          <strong>Tracking ID:</strong> {c.trackingId} · <StatusBadge status={c.status} />
         </p>
         <p className="muted small">
-          Category: {c.category.name} � Submitted {fmt(c.createdAt)} � Last update {fmt(c.updatedAt)}
+          Category: {c.category.name} · Submitted {fmt(c.createdAt)} · Last update {fmt(c.updatedAt)}
         </p>
         <p style={{ whiteSpace: "pre-wrap" }}>{c.description}</p>
         {c.attachments.length > 0 && (

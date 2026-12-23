@@ -7,37 +7,49 @@ export default async function Home() {
   if (u) redirect(HOME_BY_ROLE[u.role]);
   return (
     <>
-      <h1>CampusShield</h1>
-      <p>
-        A complaint portal for university and hostel issues. Submit a complaint, follow its progress with a tracking ID,
-        and give feedback once it is resolved.
-      </p>
+      <section className="hero">
+        <h1>CampusShield</h1>
+        <p>
+          A university and hostel complaint portal. File an issue in seconds, follow every status update with a tracking
+          ID, and rate the resolution once handled.
+        </p>
+        <div className="row">
+          <Link className="btn" href="/register">
+            Student registration
+          </Link>
+          <Link className="btn secondary" href="/login">
+            Sign in
+          </Link>
+        </div>
+      </section>
+
       <div className="grid">
         <div className="card">
-          <h2>Students</h2>
-          <p>Report hostel, mess, maintenance or academic problems � optionally anonymously.</p>
+          <h2 style={{ marginTop: 0 }}>Students</h2>
+          <p className="muted">Report hostel, mess, maintenance, or academic problems — optionally anonymously.</p>
           <Link className="btn" href="/register">
-            Register
+            Create account
           </Link>
         </div>
         <div className="card">
-          <h2>Wardens</h2>
-          <p>Work through the complaints assigned to you and keep students informed.</p>
+          <h2 style={{ marginTop: 0 }}>Wardens</h2>
+          <p className="muted">Review complaints assigned to you, update status, and leave student-visible remarks.</p>
           <Link className="btn secondary" href="/login">
             Sign in
           </Link>
         </div>
         <div className="card">
-          <h2>Admins</h2>
-          <p>Assign complaints, manage users and categories, review reports and audit logs.</p>
+          <h2 style={{ marginTop: 0 }}>Admins</h2>
+          <p className="muted">Assign wardens, manage users and categories, inspect audit logs, and export reports.</p>
           <Link className="btn secondary" href="/login">
             Sign in
           </Link>
         </div>
       </div>
+
       <p className="muted small">
-        Sign-in always requires your password and a one-time code emailed to you. Anonymous complaints hide your
-        identity from wardens and admins in this application; see the README for the limits of that guarantee.
+        Sign-in always requires your password and a 6-digit email OTP. Anonymous complaints hide your identity from
+        wardens and admins across the portal; see the project README for database-level scope notes.
       </p>
     </>
   );

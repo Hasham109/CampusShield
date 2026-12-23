@@ -9,27 +9,41 @@ export default async function Page() {
     <>
       <h1>Admin dashboard</h1>
       <div className="grid">
-        <div className="card">
-          <div className="stat">{r.total}</div>Total complaints
+        <div className="card stat-card">
+          <div className="stat">{r.total}</div>
+          <span className="muted">Total complaints</span>
         </div>
-        <div className="card">
-          <div className="stat">{r.byStatus.PENDING}</div>Pending
+        <div className="card stat-card">
+          <div className="stat">{r.byStatus.PENDING}</div>
+          <span className="muted">Pending</span>
         </div>
-        <div className="card">
-          <div className="stat">{r.byStatus.IN_PROGRESS}</div>In progress
+        <div className="card stat-card">
+          <div className="stat">{r.byStatus.IN_PROGRESS}</div>
+          <span className="muted">In progress</span>
         </div>
-        <div className="card">
-          <div className="stat">{r.byStatus.RESOLVED}</div>Resolved
+        <div className="card stat-card">
+          <div className="stat">{r.byStatus.RESOLVED}</div>
+          <span className="muted">Resolved</span>
         </div>
-        <div className="card">
+        <div className="card stat-card">
           <div className="stat">{unassigned}</div>
           <Link href="/admin/unassigned">Need assignment</Link>
         </div>
       </div>
-      <p>
-        <Link href="/admin/reports">Reports</Link> � <Link href="/admin/audit">Audit logs</Link> �{" "}
-        <Link href="/admin/users">Users</Link>
-      </p>
+      <div className="row">
+        <Link className="btn secondary" href="/admin/unassigned">
+          Assign complaints
+        </Link>
+        <Link className="btn secondary" href="/admin/reports">
+          Reports
+        </Link>
+        <Link className="btn secondary" href="/admin/audit">
+          Audit logs
+        </Link>
+        <Link className="btn secondary" href="/admin/users">
+          Users
+        </Link>
+      </div>
     </>
   );
 }

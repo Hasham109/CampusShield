@@ -24,8 +24,7 @@ export function ActionButton({
     <>
       <button
         type="button"
-        className={danger ? "danger" : "secondary"}
-        style={{ padding: ".25rem .6rem" }}
+        className={danger ? "danger btn-sm" : "secondary btn-sm"}
         onClick={async () => {
           if (confirm && !window.confirm(confirm)) return;
           setErr(null);

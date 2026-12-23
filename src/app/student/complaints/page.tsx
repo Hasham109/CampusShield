@@ -42,31 +42,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           No complaints yet. <Link href="/student/new">Submit a complaint.</Link>
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="My complaints">
           <table>
             <thead>
               <tr>
-                <th>Tracking ID</th>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Status</th>
-                <th>Submitted</th>
+                <th scope="col">Tracking ID</th>
+                <th scope="col">Title</th>
+                <th scope="col">Category</th>
+                <th scope="col">Status</th>
+                <th scope="col">Submitted</th>
               </tr>
             </thead>
             <tbody>
               {res.items.map((c) => (
                 <tr key={c.id}>
-                  <td>
+                  <td data-label="Tracking ID">
                     <Link href={`/student/complaints/${c.id}`}>{c.trackingId}</Link>
                   </td>
-                  <td>
+                  <td data-label="Title">
                     {c.title} {c.isAnonymous && <AnonBadge />}
                   </td>
-                  <td>{c.category.name}</td>
-                  <td>
+                  <td data-label="Category">{c.category.name}</td>
+                  <td data-label="Status">
                     <StatusBadge status={c.status} />
                   </td>
-                  <td>{fmt(c.createdAt)}</td>
+                  <td data-label="Submitted">{fmt(c.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

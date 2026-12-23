@@ -34,30 +34,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {res.items.length === 0 ? (
         <div className="card empty">No audit events match.</div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Audit logs">
           <table>
             <thead>
               <tr>
-                <th>When</th>
-                <th>Actor</th>
-                <th>Event</th>
-                <th>Outcome</th>
-                <th>Entity</th>
+                <th scope="col">When</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Event</th>
+                <th scope="col">Outcome</th>
+                <th scope="col">Entity</th>
               </tr>
             </thead>
             <tbody>
               {res.items.map((a) => (
                 <tr key={a.id}>
-                  <td>{fmt(a.createdAt)}</td>
-                  <td>{a.actor}</td>
-                  <td>
+                  <td data-label="When">{fmt(a.createdAt)}</td>
+                  <td data-label="Actor">{a.actor}</td>
+                  <td data-label="Event">
                     {a.action}
                     {a.metadata ? <div className="small muted">{JSON.stringify(a.metadata)}</div> : null}
                   </td>
-                  <td>{a.outcome}</td>
-                  <td className="small">
+                  <td data-label="Outcome">{a.outcome}</td>
+                  <td data-label="Entity" className="small">
                     {a.entityType}
-                    {a.entityId ? ` ${a.entityId.slice(0, 8)}�` : ""}
+                    {a.entityId ? ` ${a.entityId.slice(0, 8)}…` : ""}
                   </td>
                 </tr>
               ))}

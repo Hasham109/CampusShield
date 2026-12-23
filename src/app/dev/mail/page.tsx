@@ -30,7 +30,7 @@ export default async function Page() {
       {mails.map((m, i) => (
         <div className="card" key={i}>
           <div className="small muted">
-            {m.at} � to {m.to}
+            {m.at} · to {m.to}
           </div>
           <strong>{m.subject}</strong>
           <p style={{ whiteSpace: "pre-wrap" }}>{m.body}</p>

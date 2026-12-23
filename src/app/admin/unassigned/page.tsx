@@ -16,36 +16,36 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       {res.items.length === 0 ? (
         <div className="card empty">Nothing waiting for assignment.</div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Unassigned complaints">
           <table>
             <thead>
               <tr>
-                <th>Tracking ID</th>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Submitted</th>
-                <th>Assign to</th>
+                <th scope="col">Tracking ID</th>
+                <th scope="col">Title</th>
+                <th scope="col">Category</th>
+                <th scope="col">Submitted</th>
+                <th scope="col">Assign to</th>
               </tr>
             </thead>
             <tbody>
               {res.items.map((c) => (
                 <tr key={c.id}>
-                  <td>
+                  <td data-label="Tracking ID">
                     <Link href={`/admin/complaints/${c.id}`}>{c.trackingId}</Link>
                   </td>
-                  <td>
+                  <td data-label="Title">
                     {c.title} {c.isAnonymous && <AnonBadge />}
                   </td>
-                  <td>{c.category.name}</td>
-                  <td>{fmt(c.createdAt)}</td>
-                  <td>
+                  <td data-label="Category">{c.category.name}</td>
+                  <td data-label="Submitted">{fmt(c.createdAt)}</td>
+                  <td data-label="Assign to">
                     <ApiForm endpoint={`/api/admin/complaints/${c.id}/assign`} submitLabel="Assign">
                       <label className="small" htmlFor={`w-${c.id}`} style={{ margin: 0 }}>
                         Warden
                       </label>
                       <select id={`w-${c.id}`} name="wardenId" required defaultValue="">
                         <option value="" disabled>
-                          Choose�
+                          Choose…
                         </option>
                         {wardens.map((w) => (
                           <option key={w.id} value={w.id}>

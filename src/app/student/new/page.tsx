@@ -11,7 +11,7 @@ export default async function Page() {
         <label htmlFor="categoryId">Category</label>
         <select id="categoryId" name="categoryId" required defaultValue="">
           <option value="" disabled>
-            Choose�
+            Choose…
           </option>
           {cats.map((c) => (
             <option key={c.id} value={c.id}>
@@ -22,11 +22,11 @@ export default async function Page() {
         <label htmlFor="title">Title</label>
         <input id="title" name="title" maxLength={120} required />
         <label htmlFor="description">
-          Description <span className="hint">(20�4000 characters)</span>
+          Description <span className="hint">(20–4000 characters)</span>
         </label>
         <textarea id="description" name="description" maxLength={4000} required />
         <label htmlFor="attachment">
-          Picture <span className="hint">(optional � JPEG, PNG or WebP � max 5 MB)</span>
+          Picture <span className="hint">(optional · JPEG, PNG or WebP · max 5 MB)</span>
         </label>
         <input id="attachment" name="attachment" type="file" accept="image/jpeg,image/png,image/webp" />
         <label>

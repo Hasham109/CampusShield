@@ -118,7 +118,7 @@ export function ApiForm({
       )}
       <p>
         <button type="submit" disabled={busy} className={danger ? "danger" : secondary ? "secondary" : undefined}>
-          {busy ? "Working�" : submitLabel}
+          {busy ? "Working…" : submitLabel}
         </button>
       </p>
     </form>

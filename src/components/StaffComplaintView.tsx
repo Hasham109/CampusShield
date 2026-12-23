@@ -12,10 +12,10 @@ export function StaffComplaintView({ c, statusEndpoint }: { c: C; statusEndpoint
       </h1>
       <div className="card">
         <p>
-          <strong>{c.trackingId}</strong> � <StatusBadge status={c.status} /> � {c.category.name}
+          <strong>{c.trackingId}</strong> · <StatusBadge status={c.status} /> · {c.category.name}
         </p>
         <p className="muted small">
-          Submitted {fmt(c.createdAt)} � Updated {fmt(c.updatedAt)} � Assigned to:{" "}
+          Submitted {fmt(c.createdAt)} · Updated {fmt(c.updatedAt)} · Assigned to:{" "}
           {c.currentWarden?.name ?? "nobody yet"}
         </p>
         <p>
@@ -23,7 +23,7 @@ export function StaffComplaintView({ c, statusEndpoint }: { c: C; statusEndpoint
           {c.isAnonymous ? (
             <em>Identity withheld (anonymous complaint)</em>
           ) : c.requester ? (
-            `${c.requester.name}${c.requester.rollNumber ? ` � ${c.requester.rollNumber}` : ""}${c.requester.hostel ? ` � ${c.requester.hostel}` : ""}`
+            `${c.requester.name}${c.requester.rollNumber ? ` · ${c.requester.rollNumber}` : ""}${c.requester.hostel ? ` · ${c.requester.hostel}` : ""}`
           ) : (
             "Unknown"
           )}

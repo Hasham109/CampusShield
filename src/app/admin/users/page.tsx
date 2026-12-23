@@ -44,30 +44,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
         <button type="submit">Filter</button>
       </form>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Users">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Last login</th>
-              <th>Actions</th>
+              <th scope="col">Name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Role</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last login</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {res.items.map((u) => (
               <tr key={u.id}>
-                <td>
+                <td data-label="Name">
                   {u.name}
                   {u.rollNumber && <div className="small muted">{u.rollNumber}</div>}
                 </td>
-                <td>{u.email}</td>
-                <td>{u.role}</td>
-                <td>{u.accountStatus}</td>
-                <td>{u.lastLoginAt ? fmt(u.lastLoginAt) : "—"}</td>
-                <td>
+                <td data-label="Email">{u.email}</td>
+                <td data-label="Role">{u.role}</td>
+                <td data-label="Status">{u.accountStatus}</td>
+                <td data-label="Last login">{u.lastLoginAt ? fmt(u.lastLoginAt) : "—"}</td>
+                <td data-label="Actions">
                   {u.id === admin.id ? (
                     <span className="muted small">(you)</span>
                   ) : (

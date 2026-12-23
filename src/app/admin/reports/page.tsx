@@ -17,34 +17,40 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
           <label htmlFor="to">to</label>
           <input id="to" name="to" type="date" defaultValue={q.to ?? ""} />
         </div>
-        <button type="submit">Apply</button>{" "}
-        <a className="btn secondary" href={pdf}>
-          Export PDF
-        </a>
+        <div className="filter-actions">
+          <button type="submit">Apply</button>
+          <a className="btn secondary" href={pdf}>
+            Export PDF
+          </a>
+        </div>
       </form>
       {r.total === 0 ? (
         <div className="card empty">No complaints in this period.</div>
       ) : (
         <>
           <div className="grid">
-            <div className="card">
-              <div className="stat">{r.total}</div>Total
+            <div className="card stat-card">
+              <div className="stat">{r.total}</div>
+              <span className="muted">Total</span>
             </div>
-            <div className="card">
-              <div className="stat">{r.byStatus.PENDING}</div>Pending
+            <div className="card stat-card">
+              <div className="stat">{r.byStatus.PENDING}</div>
+              <span className="muted">Pending</span>
             </div>
-            <div className="card">
-              <div className="stat">{r.byStatus.IN_PROGRESS}</div>In progress
+            <div className="card stat-card">
+              <div className="stat">{r.byStatus.IN_PROGRESS}</div>
+              <span className="muted">In progress</span>
             </div>
-            <div className="card">
-              <div className="stat">{r.byStatus.RESOLVED}</div>Resolved
+            <div className="card stat-card">
+              <div className="stat">{r.byStatus.RESOLVED}</div>
+              <span className="muted">Resolved</span>
             </div>
           </div>
           <h2>By category</h2>
           <div className="card">
             {r.byCategory.map((c) => (
               <div key={c.name}>
-                <div className="row small">
+                <div className="row small" style={{ justifyContent: "space-between" }}>
                   <span>{c.name}</span>
                   <strong>{c.count}</strong>
                 </div>
@@ -57,13 +63,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
           <h2>
             By Warden <span className="hint">(current assignee)</span>
           </h2>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Complaints by warden">
             <table>
+              <thead>
+                <tr>
+                  <th scope="col">Warden</th>
+                  <th scope="col">Complaints</th>
+                </tr>
+              </thead>
               <tbody>
                 {r.byWarden.map((w) => (
                   <tr key={w.name}>
-                    <td>{w.name}</td>
-                    <td>{w.count}</td>
+                    <td data-label="Warden">{w.name}</td>
+                    <td data-label="Complaints">{w.count}</td>
                   </tr>
                 ))}
               </tbody>
@@ -88,7 +100,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
                 <ul>
                   {[5, 4, 3, 2, 1].map((n) => (
                     <li key={n}>
-                      {n}?: {r.feedback.distribution[n]}
+                      {n}★: {r.feedback.distribution[n]}
                     </li>
                   ))}
                 </ul>

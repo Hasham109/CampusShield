@@ -18,26 +18,26 @@ export default async function Page() {
           <input id="description" name="description" />
         </ApiForm>
       </div>
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Categories">
         <table>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Complaints</th>
-              <th>Status</th>
-              <th>Actions</th>
+              <th scope="col">Name</th>
+              <th scope="col">Complaints</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
             {cats.map((c) => (
               <tr key={c.id}>
-                <td>
+                <td data-label="Name">
                   {c.name}
-                  <div className="small muted">{c.description}</div>
+                  {c.description && <div className="small muted">{c.description}</div>}
                 </td>
-                <td>{c._count.complaints}</td>
-                <td>{c.isActive ? "Active" : "Inactive"}</td>
-                <td>
+                <td data-label="Complaints">{c._count.complaints}</td>
+                <td data-label="Status">{c.isActive ? "Active" : "Inactive"}</td>
+                <td data-label="Actions">
                   <div className="row">
                     <ActionButton
                       endpoint={`/api/admin/categories/${c.id}`}
