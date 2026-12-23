@@ -20,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <p>
-        <Link href="/admin/complaints">? All complaints</Link>
+        <Link href="/admin/complaints">← All complaints</Link>
       </p>
       <StaffComplaintView c={c} statusEndpoint={`/api/admin/complaints/${c.id}/status`} />
       <h2>Assignment</h2>
@@ -33,7 +33,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <label htmlFor="wardenId">{reassign ? "Reassign to" : "Assign to"}</label>
           <select id="wardenId" name="wardenId" required defaultValue="">
             <option value="" disabled>
-              Choose a Warden�
+              Choose a Warden…
             </option>
             {wardens
               .filter((w) => w.id !== c.currentWarden?.id)
@@ -59,9 +59,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <ul>
             {c.assignments.map((a, i) => (
               <li key={i}>
-                {a.warden.name} � from {fmt(a.assignedAt)}
+                {a.warden?.name ?? "Deleted warden"} — from {fmt(a.assignedAt)}
                 {a.endedAt ? ` to ${fmt(a.endedAt)}` : " (current)"}
-                {a.reassignmentReason ? ` � ${a.reassignmentReason}` : ""}
+                {a.reassignmentReason ? ` · ${a.reassignmentReason}` : ""}
               </li>
             ))}
           </ul>

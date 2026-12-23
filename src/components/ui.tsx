@@ -35,11 +35,11 @@ export function Pager({
   };
   return (
     <nav className="pager" aria-label="Pagination">
-      {page > 1 ? <Link href={href(page - 1)}>? Previous</Link> : <span className="muted">? Previous</span>}
+      {page > 1 ? <Link href={href(page - 1)}>← Previous</Link> : <span className="muted">← Previous</span>}
       <span>
-        Page {page} of {pages} � {total} total
+        Page {page} of {pages} · {total} total
       </span>
-      {page < pages ? <Link href={href(page + 1)}>Next ?</Link> : <span className="muted">Next ?</span>}
+      {page < pages ? <Link href={href(page + 1)}>Next →</Link> : <span className="muted">Next →</span>}
     </nav>
   );
 }
@@ -47,7 +47,7 @@ export function Pager({
 export function Timeline({
   items,
 }: {
-  items: { newStatus: ComplaintStatus; remark: string | null; changedAt: Date; changedBy: { role: string } }[];
+  items: { newStatus: ComplaintStatus; remark: string | null; changedAt: Date; changedBy: { role: string } | null }[];
 }) {
   return (
     <ol className="timeline">
@@ -55,7 +55,7 @@ export function Timeline({
         <li key={i}>
           <StatusBadge status={h.newStatus} />{" "}
           <span className="muted small">
-            {fmt(h.changedAt)} � by {h.changedBy.role.toLowerCase()}
+            {fmt(h.changedAt)} · by {(h.changedBy?.role ?? "deleted user").toLowerCase()}
           </span>
           {h.remark && <div>{h.remark}</div>}
         </li>

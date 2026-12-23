@@ -147,6 +147,49 @@ export async function setUserStatus(admin: Actor, userId: string, action: "block
   });
 }
 
+export async function deleteUser(admin: Actor, userId: string) {
+  if (admin.role !== "ADMIN") throw forbidden();
+  if (!uuid(userId)) throw notFound();
+  if (userId === admin.id) throw badRequest("You cannot delete your own account");
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true, accountStatus: true },
+  });
+  if (!u) throw notFound();
+
+  await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    // Unassign active complaints and close open assignment rows while keeping historical records intact.
+    await tx.complaint.updateMany({
+      where: { currentWardenId: userId },
+      data: { currentWardenId: null, version: { increment: 1 } },
+    });
+    await tx.complaintAssignment.updateMany({
+      where: { wardenId: userId, endedAt: null },
+      data: { endedAt: now, reassignmentReason: "Assigned user account deleted" },
+    });
+    await tx.complaintAssignment.updateMany({ where: { wardenId: userId }, data: { wardenId: null } });
+    await tx.complaintAssignment.updateMany({
+      where: { assignedByAdminId: userId },
+      data: { assignedByAdminId: null },
+    });
+    await tx.complaintStatusHistory.updateMany({ where: { changedByUserId: userId }, data: { changedByUserId: null } });
+    await tx.complaintOwner.deleteMany({ where: { studentId: userId } });
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.otpChallenge.deleteMany({ where: { userId } });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
+    await tx.user.delete({ where: { id: userId } });
+    await audit({
+      tx,
+      actorUserId: admin.id,
+      action: "USER_DELETED",
+      entityType: "User",
+      entityId: userId,
+      metadata: { deletedRole: u.role, previousStatus: u.accountStatus },
+    });
+  });
+}
+
 export async function listUsers(q: { role?: string | null; page?: string | null }) {
   const { page, pageSize, skip } = parsePaging(q);
   const role = q.role === "STUDENT" || q.role === "WARDEN" || q.role === "ADMIN" ? q.role : undefined;

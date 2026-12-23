@@ -18,4 +18,4 @@ erDiagram
   NotificationOutbox
   RateLimit
 ```
-Deletion is never cascaded onto complaints, history, or audit records. Users and categories are deactivated, not deleted, once referenced.
+Deletion is never cascaded onto complaints, history, or audit records. Categories are deactivated when referenced; when Admin deletes a user account (any account except their own), authentication/ownership links are removed so the email/roll number can re-register while complaint, assignment, and status history remain preserved (`ON DELETE SET NULL`).

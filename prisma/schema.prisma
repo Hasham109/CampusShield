@@ -93,7 +93,7 @@ model Complaint {
   updatedAt        DateTime        @updatedAt
 
   category      Category                 @relation(fields: [categoryId], references: [id])
-  currentWarden User?                    @relation("CurrentWarden", fields: [currentWardenId], references: [id])
+  currentWarden User?                    @relation("CurrentWarden", fields: [currentWardenId], references: [id], onDelete: SetNull)
   owner         ComplaintOwner?
   assignments   ComplaintAssignment[]
   history       ComplaintStatusHistory[]
@@ -114,7 +114,7 @@ model ComplaintOwner {
   createdAt   DateTime @default(now())
 
   complaint Complaint @relation(fields: [complaintId], references: [id])
-  student   User      @relation(fields: [studentId], references: [id])
+  student   User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@index([studentId])
 }
@@ -122,15 +122,15 @@ model ComplaintOwner {
 model ComplaintAssignment {
   id                 String    @id @default(uuid())
   complaintId        String
-  wardenId           String
-  assignedByAdminId  String
+  wardenId           String?
+  assignedByAdminId  String?
   assignedAt         DateTime  @default(now())
   endedAt            DateTime?
   reassignmentReason String?
 
-  complaint Complaint @relation(fields: [complaintId], references: [id])
-  warden    User      @relation("AssignedWarden", fields: [wardenId], references: [id])
-  assignedBy User     @relation("AssignedBy", fields: [assignedByAdminId], references: [id])
+  complaint  Complaint @relation(fields: [complaintId], references: [id])
+  warden     User?     @relation("AssignedWarden", fields: [wardenId], references: [id], onDelete: SetNull)
+  assignedBy User?     @relation("AssignedBy", fields: [assignedByAdminId], references: [id], onDelete: SetNull)
 
   @@index([complaintId])
   @@index([wardenId])
@@ -143,11 +143,11 @@ model ComplaintStatusHistory {
   newStatus       ComplaintStatus
   remark          String?
   studentVisible  Boolean          @default(true)
-  changedByUserId String
+  changedByUserId String?
   changedAt       DateTime         @default(now())
 
   complaint Complaint @relation(fields: [complaintId], references: [id])
-  changedBy User      @relation(fields: [changedByUserId], references: [id])
+  changedBy User?     @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
 
   @@index([complaintId, changedAt])
 }
@@ -190,7 +190,7 @@ model OtpChallenge {
   cancelledAt  DateTime?
   createdAt    DateTime   @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
 }
@@ -204,7 +204,7 @@ model Session {
   revokedAt        DateTime?
   createdAt        DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -217,7 +217,7 @@ model PasswordResetToken {
   consumedAt DateTime?
   createdAt  DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

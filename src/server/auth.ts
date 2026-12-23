@@ -125,7 +125,7 @@ export async function registerStudent(raw: unknown): Promise<{ challengeId: stri
   const fields: Record<string, string> = {};
   const email = normalizeEmail(d.email);
   if (!emailDomainAllowed(email))
-    fields.email = `Use your university email (${allowedEmailDomains()
+    fields.email = `Use your Email (${allowedEmailDomains()
       .map((x) => "@" + x)
       .join(", ")})`;
   const pw = passwordProblems(d.password);

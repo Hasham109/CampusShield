@@ -66,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <td>{u.email}</td>
                 <td>{u.role}</td>
                 <td>{u.accountStatus}</td>
-                <td>{u.lastLoginAt ? fmt(u.lastLoginAt) : "�"}</td>
+                <td>{u.lastLoginAt ? fmt(u.lastLoginAt) : "—"}</td>
                 <td>
                   {u.id === admin.id ? (
                     <span className="muted small">(you)</span>
@@ -93,10 +93,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                           endpoint={`/api/admin/users/${u.id}`}
                           body={{ action: "deactivate" }}
                           label="Deactivate"
-                          danger
-                          confirm={`Deactivate ${u.name}? This cannot be undone from this screen.`}
+                          confirm={`Deactivate ${u.name}? They will be signed out and unable to log in.`}
                         />
                       )}
+                      <ActionButton
+                        endpoint={`/api/admin/users/${u.id}`}
+                        method="DELETE"
+                        label="Delete"
+                        danger
+                        confirm={`Permanently delete ${u.name} (${u.role})? Their account will be removed and they would need to register again.`}
+                      />
                     </div>
                   )}
                 </td>

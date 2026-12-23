@@ -40,7 +40,7 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
       <OtpStep
         initialChallengeId={challengeId}
         verifyEndpoint="/api/auth/verify-registration-otp"
-        intro="We sent a verification code to your university email."
+        intro="We sent a verification code to your Email."
         onDone={() => setDone(true)}
       />
     );
@@ -67,7 +67,7 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
     <form onSubmit={submit} noValidate>
       {f("name", "Full name", { autoComplete: "name" })}
       {f("rollNumber", "Roll number")}
-      {f("email", `University email (${domains.map((d) => "@" + d).join(", ")})`, {
+      {f("email", `Email (${domains.map((d) => "@" + d).join(", ")})`, {
         type: "email",
         autoComplete: "email",
       })}

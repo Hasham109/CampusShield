@@ -31,7 +31,7 @@ export function LoginFlow() {
       <OtpStep
         initialChallengeId={challengeId}
         verifyEndpoint="/api/auth/verify-login-otp"
-        intro="We emailed a 6-digit code to your university email. It expires in 5 minutes."
+        intro="We emailed a 6-digit code to your email. It expires in 5 minutes."
         onDone={(d) => {
           router.push(String(d.redirect ?? "/"));
           router.refresh();
@@ -41,7 +41,7 @@ export function LoginFlow() {
   }
   return (
     <form onSubmit={submit} noValidate>
-      <label htmlFor="email">University email</label>
+      <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" autoComplete="username" required />
       <label htmlFor="password">Password</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required />

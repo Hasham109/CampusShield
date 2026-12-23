@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { actor, makeCategory, makeUser, mails, uniq } from "./helpers";
+import { actor, lastOtpFor, makeCategory, makeUser, mails, PASSWORD, uniq } from "./helpers";
 import { prisma } from "@/lib/db";
+import { registerStudent, verifyRegistrationOtp } from "@/server/auth";
+import { createSession, userFromToken } from "@/server/session";
 import {
   authorizeAttachment,
   createComplaint,
@@ -19,6 +21,7 @@ import {
   buildReport,
   createCategory,
   deleteCategory,
+  deleteUser,
   listAuditLogs,
   setUserStatus,
   updateCategory,
@@ -300,6 +303,56 @@ describe("UC-11 users and categories", () => {
     await deleteCategory(actor(w.admin), unused.id);
     expect(await prisma.category.findUnique({ where: { id: unused.id } })).toBeNull();
     await expect(createCategory(actor(w.admin), { name: w.cat.name })).rejects.toMatchObject({ status: 409 });
+  });
+  it("lets Admin delete any user (including disabled) except self, freeing email/roll for re-registration and preserving complaint history", async () => {
+    const w = await world();
+    const otherAdmin = await makeUser("ADMIN");
+    const c = await newComplaint(w);
+    await assignComplaint(actor(w.admin), c.id, w.w1.id);
+    await updateComplaintStatus(actor(w.w1), c.id, "IN_PROGRESS", "Inspecting issue");
+    const studentSession = await createSession(w.student.id);
+
+    // Self-delete and non-admin delete are rejected
+    await expect(deleteUser(actor(w.admin), w.admin.id)).rejects.toMatchObject({ status: 400 });
+    await expect(deleteUser(actor(w.student), w.other.id)).rejects.toMatchObject({ status: 403 });
+
+    // Disable then delete student -> session gone, complaint & history preserved, email/roll reusable
+    await setUserStatus(actor(w.admin), w.student.id, "deactivate");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: w.student.id } })).accountStatus).toBe("DISABLED");
+    await deleteUser(actor(w.admin), w.student.id);
+    expect(await prisma.user.findUnique({ where: { id: w.student.id } })).toBeNull();
+    expect(await userFromToken(studentSession.token)).toBeNull();
+
+    const preserved = await prisma.complaint.findUniqueOrThrow({ where: { id: c.id }, include: { history: true } });
+    expect(preserved.history.length).toBe(2);
+
+    // Same email & roll number can register again fresh
+    const { challengeId } = await registerStudent({
+      name: "Re-registered Student",
+      rollNumber: w.student.rollNumber!,
+      email: w.student.email,
+      hostel: "Block Z",
+      department: "CS",
+      password: PASSWORD,
+      confirmPassword: PASSWORD,
+    });
+    await verifyRegistrationOtp(challengeId, lastOtpFor(w.student.email));
+    const reUser = await prisma.user.findUniqueOrThrow({ where: { email: w.student.email } });
+    expect(reUser.id).not.toBe(w.student.id);
+    expect(reUser.accountStatus).toBe("ACTIVE");
+
+    // Deleting an assigned Warden unassigns the complaint while keeping assignment & status history intact
+    await deleteUser(actor(w.admin), w.w1.id);
+    const afterWardenDelete = await getAdminComplaint(actor(w.admin), c.id);
+    expect(afterWardenDelete.currentWarden).toBeNull();
+    expect(afterWardenDelete.assignments).toHaveLength(1);
+    expect(afterWardenDelete.assignments[0].warden).toBeNull();
+    expect(afterWardenDelete.history[1].changedBy).toBeNull();
+
+    // Admin can delete another Admin account
+    await deleteUser(actor(w.admin), otherAdmin.id);
+    expect(await prisma.user.findUnique({ where: { id: otherAdmin.id } })).toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: "USER_DELETED" } })).toBe(3);
   });
 });
 
