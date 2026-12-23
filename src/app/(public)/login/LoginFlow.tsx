@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { OtpStep } from "@/components/OtpStep";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export function LoginFlow() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export function LoginFlow() {
       <label htmlFor="email">Email</label>
       <input id="email" name="email" type="email" autoComplete="username" required />
       <label htmlFor="password">Password</label>
-      <input id="password" name="password" type="password" autoComplete="current-password" required />
+      <PasswordInput id="password" name="password" autoComplete="current-password" required />
       {error && (
         <div className="alert error" role="alert">
           {error}
@@ -52,11 +53,11 @@ export function LoginFlow() {
       )}
       <p>
         <button type="submit" disabled={busy}>
-          {busy ? "Checking�" : "Continue"}
+          {busy ? "Checking…" : "Continue"}
         </button>
       </p>
       <p className="small">
-        <Link href="/forgot-password">Forgot password?</Link> � <Link href="/register">Create student account</Link>
+        <Link href="/forgot-password">Forgot password?</Link> · <Link href="/register">Create student account</Link>
       </p>
     </form>
   );

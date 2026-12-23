@@ -17,6 +17,7 @@ export function OtpStep({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [showSpamTip, setShowSpamTip] = useState(true);
   const [busy, setBusy] = useState(false);
   const [dead, setDead] = useState(false);
 
@@ -47,11 +48,31 @@ export function OtpStep({
     if (ok) {
       setChallengeId(data.challengeId);
       setCode("");
+      setShowSpamTip(true);
       setInfo("A new code was sent. Earlier codes no longer work.");
     } else setError(data?.error?.message ?? "Could not resend");
   }
   return (
     <form onSubmit={verify} noValidate>
+      {showSpamTip && (
+        <div className="otp-popup" role="status">
+          <div>
+            <strong>Check your Spam / Junk folder</strong>
+            <div className="small">
+              OTP sent! If you don&apos;t see the email in your Primary Inbox within a minute, please check your{" "}
+              <strong>Spam</strong> or <strong>Junk</strong> folder.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="otp-popup-close"
+            aria-label="Dismiss spam folder reminder"
+            onClick={() => setShowSpamTip(false)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       <p>{intro}</p>
       <label htmlFor="code">6-digit code</label>
       <input
@@ -83,7 +104,7 @@ export function OtpStep({
       ) : (
         <div className="row">
           <button type="submit" disabled={busy || code.length !== 6}>
-            {busy ? "Verifying�" : "Verify"}
+            {busy ? "Verifying…" : "Verify"}
           </button>
           <button type="button" className="secondary" onClick={resend}>
             Resend code

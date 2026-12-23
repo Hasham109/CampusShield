@@ -294,6 +294,58 @@ th {
   text-align: center;
   max-width: 12rem;
 }
+.pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pw-input {
+  padding-inline-end: 2.75rem;
+}
+.pw-toggle {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.25rem;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+}
+.pw-toggle:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+.otp-popup {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  margin: 0.75rem 0 1rem;
+  border-radius: 8px;
+  background: #fff8e1;
+  border: 1px solid #f2c94c;
+  color: #5c3d00;
+  box-shadow: 0 4px 12px rgba(16, 32, 77, 0.08);
+}
+.otp-popup-close {
+  background: transparent;
+  color: #5c3d00;
+  border: 0;
+  padding: 0.2rem 0.45rem;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.otp-popup-close:hover {
+  background: rgba(92, 61, 0, 0.1);
+}
 .skip {
   position: absolute;
   left: -999px;

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { OtpStep } from "@/components/OtpStep";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export function RegisterFlow({ domains }: { domains: string[] }) {
   const [challengeId, setChallengeId] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
       <OtpStep
         initialChallengeId={challengeId}
         verifyEndpoint="/api/auth/verify-registration-otp"
-        intro="We sent a verification code to your Email."
+        intro="We sent a verification code to your email."
         onDone={() => setDone(true)}
       />
     );
@@ -63,6 +64,26 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
       )}
     </>
   );
+
+  const pwField = (name: string, label: string, autoComplete: string) => (
+    <>
+      <label htmlFor={name}>{label}</label>
+      <PasswordInput
+        id={name}
+        name={name}
+        autoComplete={autoComplete}
+        aria-invalid={!!fields[name]}
+        aria-describedby={fields[name] ? `${name}-err` : undefined}
+        required
+      />
+      {fields[name] && (
+        <p id={`${name}-err`} className="field-error">
+          {fields[name]}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <form onSubmit={submit} noValidate>
       {f("name", "Full name", { autoComplete: "name" })}
@@ -73,11 +94,8 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
       })}
       {f("hostel", "Hostel")}
       {f("department", "Department")}
-      {f("password", "Password (min. 10 characters, letters and numbers)", {
-        type: "password",
-        autoComplete: "new-password",
-      })}
-      {f("confirmPassword", "Confirm password", { type: "password", autoComplete: "new-password" })}
+      {pwField("password", "Password (min. 10 characters, letters and numbers)", "new-password")}
+      {pwField("confirmPassword", "Confirm password", "new-password")}
       {error && (
         <div className="alert error" role="alert">
           {error}
@@ -85,7 +103,7 @@ export function RegisterFlow({ domains }: { domains: string[] }) {
       )}
       <p>
         <button type="submit" disabled={busy}>
-          {busy ? "Creating�" : "Create account"}
+          {busy ? "Creating…" : "Create account"}
         </button>
       </p>
       <p className="small">

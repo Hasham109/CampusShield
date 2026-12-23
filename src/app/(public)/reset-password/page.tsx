@@ -1,4 +1,5 @@
 import { ApiForm } from "@/components/ApiForm";
+import { PasswordInput } from "@/components/PasswordInput";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams;
@@ -12,9 +13,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <label htmlFor="password">
             New password <span className="hint">(min. 10 characters, letters and numbers)</span>
           </label>
-          <input id="password" name="password" type="password" autoComplete="new-password" required />
+          <PasswordInput id="password" name="password" autoComplete="new-password" required />
           <label htmlFor="confirmPassword">Confirm new password</label>
-          <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" required />
+          <PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" required />
         </ApiForm>
       )}
     </div>
