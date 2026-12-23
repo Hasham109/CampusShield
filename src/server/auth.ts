@@ -8,6 +8,7 @@ import { sendMail } from "@/lib/mail";
 import { rateLimit } from "@/lib/ratelimit";
 import { AppError, badRequest, conflict, tooMany } from "./errors";
 import { createSession, revokeAllSessions } from "./session";
+import { verifyCaptcha } from "./captcha";
 import type { OtpPurpose, User } from "@prisma/client";
 
 export const normalizeEmail = (e: string) => e.trim().toLowerCase();
@@ -209,11 +210,25 @@ const GENERIC_LOGIN_ERROR = "Incorrect email or password.";
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hashPassword("dummy-password-for-timing-1"));
 
-export async function loginStep1(emailRaw: string, password: string): Promise<{ challengeId: string }> {
-  const email = normalizeEmail(emailRaw ?? "");
+export async function loginWithCaptcha(input: {
+  email: string;
+  password: string;
+  captchaToken: string;
+  captchaAnswer: string;
+}) {
+  const email = normalizeEmail(input.email ?? "");
+  const password = input.password;
+  if (!(await rateLimit(`login:${email || "_anon"}`, 20, 900))) throw tooMany();
+
+  if (!(await verifyCaptcha(input.captchaToken ?? "", input.captchaAnswer ?? ""))) {
+    await audit({ action: "LOGIN_CAPTCHA_FAILED", outcome: "FAILURE" });
+    throw badRequest("Please solve the security check correctly.", {
+      captcha: "Incorrect or expired security answer",
+    });
+  }
+
   if (!email || typeof password !== "string" || password.length > 128)
     throw new AppError(401, "AUTH_FAILED", GENERIC_LOGIN_ERROR);
-  if (!(await rateLimit(`login:${email}`, 20, 900))) throw tooMany();
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
@@ -275,28 +290,11 @@ export async function loginStep1(emailRaw: string, password: string): Promise<{ 
       );
     throw new AppError(403, "ACCOUNT_INACTIVE", "This account cannot sign in. Contact the university support office.");
   }
-  // Password OK -> only now issue the OTP challenge. NO session yet.
-  await prisma.user.update({ where: { id: user.id }, data: { failedPasswordAttempts: 0, lockedUntil: null } });
-  const ch = await issueOtp(user, "LOGIN");
-  return { challengeId: ch.id };
-}
 
-export async function verifyLoginOtp(challengeId: string, code: string) {
-  const r = await checkOtp(challengeId, "LOGIN", code);
-  if (!r.ok) {
-    await audit({
-      action: "LOGIN_OTP_FAILED",
-      entityType: "OtpChallenge",
-      entityId: challengeId,
-      outcome: "FAILURE",
-      metadata: { reason: r.reason },
-    });
-    throw otpError(r.reason);
-  }
-  const user = await prisma.user.findUnique({ where: { id: r.userId } });
-  if (!user || user.accountStatus !== "ACTIVE")
-    throw new AppError(403, "ACCOUNT_INACTIVE", "This account cannot sign in.");
-  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { failedPasswordAttempts: 0, lockedUntil: null, lastLoginAt: now },
+  });
   const session = await createSession(user.id);
   await audit({ actorUserId: user.id, action: "LOGIN_SUCCESS", entityType: "User", entityId: user.id });
   return { user, session };

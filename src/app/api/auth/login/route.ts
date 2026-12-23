@@ -1,9 +1,16 @@
+import { NextResponse } from "next/server";
 import { publicRoute, jsonBody } from "@/server/http";
-import { loginStep1 } from "@/server/auth";
+import { loginWithCaptcha } from "@/server/auth";
+import { HOME_BY_ROLE, setSessionCookie } from "@/server/session";
 
-// Step 1 only: verifies the password and sends an OTP. NO session is created here.
 export const POST = publicRoute(async ({ req }) => {
-  const b = await jsonBody<{ email?: string; password?: string }>(req);
-  const r = await loginStep1(String(b.email ?? ""), String(b.password ?? ""));
-  return { ok: true, otpRequired: true, challengeId: r.challengeId };
+  const b = await jsonBody<{ email?: string; password?: string; captchaToken?: string; captchaAnswer?: string }>(req);
+  const { user, session } = await loginWithCaptcha({
+    email: String(b.email ?? ""),
+    password: String(b.password ?? ""),
+    captchaToken: String(b.captchaToken ?? ""),
+    captchaAnswer: String(b.captchaAnswer ?? ""),
+  });
+  await setSessionCookie(session.token, session.expiresAt);
+  return NextResponse.json({ ok: true, redirect: HOME_BY_ROLE[user.role] });
 });

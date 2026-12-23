@@ -48,8 +48,9 @@ export default async function Home() {
       </div>
 
       <p className="muted small">
-        Sign-in always requires your password and a 6-digit email OTP. Anonymous complaints hide your identity from
-        wardens and admins across the portal; see the project README for database-level scope notes.
+        Student registration requires email OTP verification, and sign-in is protected by password lockout and a
+        single-use security check. Anonymous complaints hide your identity from wardens and admins across the portal;
+        see the project README for database-level scope notes.
       </p>
     </>
   );

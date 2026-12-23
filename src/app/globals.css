@@ -695,6 +695,34 @@ tbody tr:hover {
 .attachment-card figcaption {
   margin-top: 0.4rem;
 }
+.captcha-box {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8faff;
+}
+.captcha-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.55rem;
+}
+.captcha-img {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #eef3fc;
+}
+.captcha-placeholder {
+  width: 180px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
 
 @media (max-width: 600px) {
   main {
