@@ -6,6 +6,10 @@ export default function Page() {
       <h1>Sign in</h1>
       <p className="muted small">Enter your email, password, and solve the quick security check.</p>
       <LoginFlow />
+      <p className="muted small">
+        Security reminder: Verify the address bar shows the official CampusShield domain before entering your password.
+        Staff will never ask for your password or OTP.
+      </p>
     </div>
   );
 }

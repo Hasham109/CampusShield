@@ -87,11 +87,15 @@ describe("UC-04 submit complaint", () => {
     await expect(createComplaint(actor(w.student), body({ categoryId: w.cat.id }), big)).rejects.toMatchObject({
       status: 400,
     });
-    const png = new File(
-      [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])],
-      "me-and-my-roll-number.png",
-      { type: "image/png" },
-    );
+    const ihdr = Buffer.concat([
+      Buffer.from([0, 0, 0, 13]),
+      Buffer.from("IHDR", "ascii"),
+      Buffer.alloc(13),
+      Buffer.alloc(4),
+    ]);
+    const iend = Buffer.concat([Buffer.from([0, 0, 0, 0]), Buffer.from("IEND", "ascii"), Buffer.alloc(4)]);
+    const validPng = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, iend]);
+    const png = new File([validPng], "me-and-my-roll-number.png", { type: "image/png" });
     const c = await createComplaint(actor(w.student), body({ categoryId: w.cat.id, isAnonymous: true }), png);
     const att = await prisma.attachment.findFirstOrThrow({ where: { complaintId: c.id } });
     expect(att.storageKey).not.toContain("me-and-my");
@@ -100,10 +104,10 @@ describe("UC-04 submit complaint", () => {
     await expect(authorizeAttachment(actor(w.other), att.id)).rejects.toMatchObject({ status: 404 });
     await expect(authorizeAttachment(actor(w.student), att.id)).resolves.toBeTruthy();
     const authAdmin = await authorizeAttachment(actor(w.admin), att.id);
-    expect(authAdmin.data?.equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]))).toBe(true);
+    expect(authAdmin.data?.equals(validPng)).toBe(true);
     await assignComplaint(actor(w.admin), c.id, w.w1.id);
     const authWarden = await authorizeAttachment(actor(w.w1), att.id);
-    expect(authWarden.data?.length).toBe(11);
+    expect(authWarden.data?.length).toBe(validPng.length);
   });
 });
 

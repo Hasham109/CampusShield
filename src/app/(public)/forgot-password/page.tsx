@@ -13,7 +13,9 @@ export default function Page() {
         <label htmlFor="email">Registered email</label>
         <input id="email" name="email" type="email" required />
       </ApiForm>
-      <p className="small">After resetting, you will still sign in with a one-time code.</p>
+      <p className="small muted">
+        After resetting, sign in with your new password and the security check. Never share your reset link with anyone.
+      </p>
     </div>
   );
 }

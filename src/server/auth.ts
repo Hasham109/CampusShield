@@ -4,7 +4,7 @@ import { allowedEmailDomains, env } from "@/lib/env";
 import { generateOtp, hashOtp, hashToken, randomToken, safeEqual } from "@/lib/crypto";
 import { hashPassword, passwordProblems, verifyPassword } from "@/lib/password";
 import { audit } from "@/lib/audit";
-import { sendMail } from "@/lib/mail";
+import { antiPhishingNotice, sendMail } from "@/lib/mail";
 import { rateLimit } from "@/lib/ratelimit";
 import { AppError, badRequest, conflict, tooMany } from "./errors";
 import { createSession, revokeAllSessions } from "./session";
@@ -25,8 +25,44 @@ export const registerSchema = z.object({
   hostel: z.string().trim().min(1, "Enter your hostel").max(100),
   department: z.string().trim().min(1, "Enter your department").max(100),
   password: z.string().max(128),
-  confirmPassword: z.string(),
+  confirmPassword: z.string().max(128),
 });
+
+const loginSchema = z
+  .object({
+    email: z.string().trim().max(254),
+    password: z.string().max(128),
+    captchaToken: z.string().max(2048),
+    captchaAnswer: z.string().max(16),
+  })
+  .strict();
+
+const otpVerifySchema = z
+  .object({
+    challengeId: z.string().uuid("Invalid verification challenge"),
+    code: z.string().trim().max(12),
+  })
+  .strict();
+
+const resendOtpSchema = z
+  .object({
+    challengeId: z.string().uuid("Invalid verification challenge"),
+  })
+  .strict();
+
+const resetRequestSchema = z
+  .object({
+    email: z.string().trim().max(254),
+  })
+  .strict();
+
+const resetConfirmSchema = z
+  .object({
+    token: z.string().max(256),
+    password: z.string().max(128),
+    confirmPassword: z.string().max(128),
+  })
+  .strict();
 
 export function zodFields(err: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};
@@ -37,6 +73,14 @@ export function zodFields(err: z.ZodError): Record<string, string> {
 export function emailDomainAllowed(email: string): boolean {
   const domain = email.split("@")[1]?.toLowerCase();
   return !!domain && allowedEmailDomains().includes(domain);
+}
+
+async function enforceIpLimit(scope: string, ip: string | undefined, max: number, windowSeconds: number) {
+  if (!ip || ip === "unknown") return;
+  if (!(await rateLimit(`${scope}-ip:${ip}`, max, windowSeconds))) {
+    await audit({ action: "RATE_LIMIT_EXCEEDED", outcome: "DENIED", metadata: { scope, ip } });
+    throw tooMany();
+  }
 }
 
 // ---------- OTP ----------
@@ -59,7 +103,10 @@ async function issueOtp(user: Pick<User, "id" | "email" | "name">, purpose: OtpP
     type: purpose === "LOGIN" ? "OTP_LOGIN" : "OTP_REGISTRATION",
     to: user.email,
     subject: `Your CampusShield ${what} code`,
-    body: `Your CampusShield ${what} code is ${code}. It expires in ${Math.round(env().OTP_TTL_SECONDS / 60)} minutes. If you did not request it, ignore this email.`,
+    body:
+      `Your CampusShield ${what} code is ${code}. It expires in ${Math.round(env().OTP_TTL_SECONDS / 60)} minutes. ` +
+      `If you did not request it, ignore this email.` +
+      antiPhishingNotice(),
     sensitive: true,
   });
   if (mail.status === "FAILED") {
@@ -119,14 +166,15 @@ function otpError(reason: "invalid" | "expired" | "cancelled"): AppError {
 }
 
 // ---------- UC-01 Registration ----------
-export async function registerStudent(raw: unknown): Promise<{ challengeId: string }> {
+export async function registerStudent(raw: unknown, ip?: string): Promise<{ challengeId: string }> {
+  await enforceIpLimit("register", ip, 20, 3600);
   const parsed = registerSchema.safeParse(raw);
   if (!parsed.success) throw badRequest("Please fix the highlighted fields", zodFields(parsed.error));
   const d = parsed.data;
   const fields: Record<string, string> = {};
   const email = normalizeEmail(d.email);
   if (!emailDomainAllowed(email))
-    fields.email = `Use your Email (${allowedEmailDomains()
+    fields.email = `Use your university email (${allowedEmailDomains()
       .map((x) => "@" + x)
       .join(", ")})`;
   const pw = passwordProblems(d.password);
@@ -134,7 +182,10 @@ export async function registerStudent(raw: unknown): Promise<{ challengeId: stri
   if (d.password !== d.confirmPassword) fields.confirmPassword = "Passwords do not match";
   if (Object.keys(fields).length) throw badRequest("Please fix the highlighted fields", fields);
 
-  if (!(await rateLimit(`register:${email}`, 5, 3600))) throw tooMany();
+  if (!(await rateLimit(`register:${email}`, 5, 3600))) {
+    await audit({ action: "RATE_LIMIT_EXCEEDED", outcome: "DENIED", metadata: { scope: "register" } });
+    throw tooMany();
+  }
 
   const rollNumber = d.rollNumber.toUpperCase();
   const existing = await prisma.user.findFirst({ where: { OR: [{ email }, { rollNumber }] } });
@@ -185,7 +236,11 @@ export async function registerStudent(raw: unknown): Promise<{ challengeId: stri
   return { challengeId: ch.id };
 }
 
-export async function verifyRegistrationOtp(challengeId: string, code: string): Promise<void> {
+export async function verifyRegistrationOtp(challengeIdRaw: unknown, codeRaw: unknown, ip?: string): Promise<void> {
+  await enforceIpLimit("otp-verify", ip, 30, 900);
+  const parsed = otpVerifySchema.safeParse({ challengeId: challengeIdRaw, code: codeRaw });
+  if (!parsed.success) throw badRequest("Invalid verification request");
+  const { challengeId, code } = parsed.data;
   const r = await checkOtp(challengeId, "REGISTRATION", code);
   if (!r.ok) {
     await audit({
@@ -210,25 +265,26 @@ const GENERIC_LOGIN_ERROR = "Incorrect email or password.";
 let dummyHash: Promise<string> | null = null;
 const getDummyHash = () => (dummyHash ??= hashPassword("dummy-password-for-timing-1"));
 
-export async function loginWithCaptcha(input: {
-  email: string;
-  password: string;
-  captchaToken: string;
-  captchaAnswer: string;
-}) {
-  const email = normalizeEmail(input.email ?? "");
+export async function loginWithCaptcha(raw: unknown, ip?: string) {
+  await enforceIpLimit("login", ip, 30, 900);
+  const parsed = loginSchema.safeParse(raw);
+  if (!parsed.success) throw badRequest("Invalid sign-in request", zodFields(parsed.error));
+  const input = parsed.data;
+  const email = normalizeEmail(input.email);
   const password = input.password;
-  if (!(await rateLimit(`login:${email || "_anon"}`, 20, 900))) throw tooMany();
+  if (!(await rateLimit(`login:${email || "_anon"}`, 20, 900))) {
+    await audit({ action: "RATE_LIMIT_EXCEEDED", outcome: "DENIED", metadata: { scope: "login", ip } });
+    throw tooMany();
+  }
 
-  if (!(await verifyCaptcha(input.captchaToken ?? "", input.captchaAnswer ?? ""))) {
-    await audit({ action: "LOGIN_CAPTCHA_FAILED", outcome: "FAILURE" });
+  if (!(await verifyCaptcha(input.captchaToken, input.captchaAnswer))) {
+    await audit({ action: "LOGIN_CAPTCHA_FAILED", outcome: "FAILURE", metadata: { ip } });
     throw badRequest("Please solve the security check correctly.", {
       captcha: "Incorrect or expired security answer",
     });
   }
 
-  if (!email || typeof password !== "string" || password.length > 128)
-    throw new AppError(401, "AUTH_FAILED", GENERIC_LOGIN_ERROR);
+  if (!email) throw new AppError(401, "AUTH_FAILED", GENERIC_LOGIN_ERROR);
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
@@ -271,6 +327,17 @@ export async function loginWithCaptcha(input: {
       outcome: "FAILURE",
       metadata: { reason: "bad_password" },
     });
+    if (lock) {
+      await sendMail({
+        type: "ACCOUNT_LOCKED",
+        to: user.email,
+        subject: "CampusShield security notice: temporary sign-in lock",
+        body:
+          `Your CampusShield account was temporarily locked for ${env().PASSWORD_LOCK_MINUTES} minutes after ` +
+          `${env().PASSWORD_MAX_ATTEMPTS} unsuccessful sign-in attempts. If this was not you, reset your password once unlocked.` +
+          antiPhishingNotice(),
+      });
+    }
     throw new AppError(401, "AUTH_FAILED", GENERIC_LOGIN_ERROR);
   }
   if (user.accountStatus !== "ACTIVE") {
@@ -300,7 +367,11 @@ export async function loginWithCaptcha(input: {
   return { user, session };
 }
 
-export async function resendOtp(challengeId: string): Promise<{ challengeId: string }> {
+export async function resendOtp(challengeIdRaw: unknown, ip?: string): Promise<{ challengeId: string }> {
+  await enforceIpLimit("otp-resend", ip, 15, 3600);
+  const parsed = resendOtpSchema.safeParse({ challengeId: challengeIdRaw });
+  if (!parsed.success) throw badRequest("This verification attempt is no longer valid. Please start again.");
+  const { challengeId } = parsed.data;
   const old = await prisma.otpChallenge.findUnique({ where: { id: challengeId }, include: { user: true } });
   // Cancelled-by-attempts (3 wrong) challenges cannot be resumed; the user must restart.
   if (!old || old.consumedAt || (old.cancelledAt && old.attemptCount >= env().OTP_MAX_ATTEMPTS)) {
@@ -317,20 +388,7 @@ export async function resendOtp(challengeId: string): Promise<{ challengeId: str
 // ---------- UC-13 Password reset ----------
 const RESET_TTL_MS = 30 * 60_000;
 
-export async function requestPasswordReset(emailRaw: string): Promise<void> {
-  const email = normalizeEmail(emailRaw ?? "");
-  if (!email || !email.includes("@")) return; // same generic outcome as success
-  if (!(await rateLimit(`reset:${email}`, 3, 3600))) return;
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.accountStatus !== "ACTIVE") {
-    await audit({
-      actorUserId: user?.id,
-      action: "PASSWORD_RESET_REQUESTED",
-      outcome: "DENIED",
-      metadata: { reason: user ? "inactive_account" : "unknown_account" },
-    });
-    return;
-  }
+export async function issuePasswordSetupLink(user: Pick<User, "id" | "email">): Promise<void> {
   await prisma.passwordResetToken.updateMany({
     where: { userId: user.id, consumedAt: null },
     data: { consumedAt: new Date() },
@@ -343,17 +401,50 @@ export async function requestPasswordReset(emailRaw: string): Promise<void> {
     type: "PASSWORD_RESET",
     to: user.email,
     subject: "Reset your CampusShield password",
-    body: `Use this link within 30 minutes to choose a new password: ${env().APP_URL}/reset-password?token=${token}\nIf you did not request this, ignore this email.`,
+    body:
+      `Use this link within 30 minutes to choose a new password: ${env().APP_URL}/reset-password?token=${token}\n` +
+      `If you did not request this, ignore this email.` +
+      antiPhishingNotice(),
     sensitive: true,
   });
+}
+
+export async function requestPasswordReset(emailRaw: unknown, ip?: string): Promise<void> {
+  await enforceIpLimit("reset", ip, 15, 3600);
+  const parsed = resetRequestSchema.safeParse({ email: emailRaw });
+  if (!parsed.success) return;
+  const email = normalizeEmail(parsed.data.email);
+  if (!email || !email.includes("@")) return; // same generic outcome as success
+  if (!(await rateLimit(`reset:${email}`, 3, 3600))) return;
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user || user.accountStatus !== "ACTIVE") {
+    await audit({
+      actorUserId: user?.id,
+      action: "PASSWORD_RESET_REQUESTED",
+      outcome: "DENIED",
+      metadata: { reason: user ? "inactive_account" : "unknown_account" },
+    });
+    return;
+  }
+  await issuePasswordSetupLink(user);
   await audit({ actorUserId: user.id, action: "PASSWORD_RESET_REQUESTED", entityType: "User", entityId: user.id });
 }
 
-export async function resetPassword(token: string, password: string, confirm: string): Promise<void> {
+export async function resetPassword(
+  tokenRaw: unknown,
+  passwordRaw: unknown,
+  confirmRaw: unknown,
+  ip?: string,
+): Promise<void> {
+  await enforceIpLimit("reset-confirm", ip, 20, 3600);
+  const parsed = resetConfirmSchema.safeParse({ token: tokenRaw, password: passwordRaw, confirmPassword: confirmRaw });
+  if (!parsed.success) throw badRequest("Please fix the highlighted fields", zodFields(parsed.error));
+  const { token, password, confirmPassword } = parsed.data;
+
   const fields: Record<string, string> = {};
-  const pw = passwordProblems(password ?? "");
+  const pw = passwordProblems(password);
   if (pw.length) fields.password = pw.join(" ");
-  if (password !== confirm) fields.confirmPassword = "Passwords do not match";
+  if (password !== confirmPassword) fields.confirmPassword = "Passwords do not match";
   if (Object.keys(fields).length) throw badRequest("Please fix the highlighted fields", fields);
   const invalid = badRequest("This reset link is invalid or has expired. Request a new one.");
   if (!token) throw invalid;
@@ -386,9 +477,10 @@ export async function resetPassword(token: string, password: string, confirm: st
     type: "PASSWORD_CHANGED",
     to: rec.user.email,
     subject: "Your CampusShield password was changed",
-    body: "Your password was just changed and all sessions were signed out. If this was not you, contact support immediately.",
+    body:
+      "Your password was just changed and all sessions were signed out. If this was not you, contact support immediately." +
+      antiPhishingNotice(),
   });
-  // Intentionally NO session is created: the user must complete password + OTP login.
 }
 
 export { revokeAllSessions };

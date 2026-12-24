@@ -18,6 +18,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           <PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" required />
         </ApiForm>
       )}
+      <p className="muted small">
+        Changing your password signs out all active sessions. Never share your reset link or new password.
+      </p>
     </div>
   );
 }

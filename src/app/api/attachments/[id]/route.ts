@@ -19,6 +19,8 @@ export const GET = authed(["STUDENT", "WARDEN", "ADMIN"], async ({ user, params 
     headers: {
       "Content-Type": a.mimeType,
       "Content-Disposition": `inline; filename="${a.fileName.replace(/[^A-Za-z0-9._-]/g, "_")}"`,
+      "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self'",
+      "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
     },

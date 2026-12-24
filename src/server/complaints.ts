@@ -13,20 +13,22 @@ import { zodFields } from "./auth";
 
 export type Actor = { id: string; role: "STUDENT" | "WARDEN" | "ADMIN"; name?: string };
 
-export const complaintSchema = z.object({
-  categoryId: z.string().uuid("Choose a category"),
-  title: z
-    .string()
-    .trim()
-    .min(5, "Title must be at least 5 characters")
-    .max(120, "Title must be at most 120 characters"),
-  description: z
-    .string()
-    .trim()
-    .min(20, "Describe the problem in at least 20 characters")
-    .max(4000, "Description must be at most 4000 characters"),
-  isAnonymous: z.boolean().default(false),
-});
+export const complaintSchema = z
+  .object({
+    categoryId: z.string().uuid("Choose a category"),
+    title: z
+      .string()
+      .trim()
+      .min(5, "Title must be at least 5 characters")
+      .max(120, "Title must be at most 120 characters"),
+    description: z
+      .string()
+      .trim()
+      .min(20, "Describe the problem in at least 20 characters")
+      .max(4000, "Description must be at most 4000 characters"),
+    isAnonymous: z.boolean().default(false),
+  })
+  .strict();
 
 const PAGE_SIZE_MAX = 50;
 export function parsePaging(q: { page?: string | null; pageSize?: string | null }) {

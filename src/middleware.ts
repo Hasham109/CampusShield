@@ -8,6 +8,8 @@ export function middleware(req: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
-  return NextResponse.next();
+  const res = NextResponse.next();
+  res.headers.set("Cache-Control", "private, no-store");
+  return res;
 }
 export const config = { matcher: ["/student/:path*", "/warden/:path*", "/admin/:path*"] };

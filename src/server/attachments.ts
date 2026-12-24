@@ -26,6 +26,96 @@ export function detectImage(buf: Buffer): DetectedImage | null {
   return null;
 }
 
+function stripJpegMetadata(buf: Buffer): Buffer {
+  const parts: Buffer[] = [buf.subarray(0, 2)]; // SOI
+  let pos = 2;
+  while (pos < buf.length) {
+    if (buf[pos] !== 0xff) throw badRequest("Invalid or corrupted JPEG image", { attachment: "Invalid image" });
+    while (pos < buf.length && buf[pos] === 0xff) pos++;
+    if (pos >= buf.length) break;
+    const marker = buf[pos++];
+    if (marker === 0x00) continue;
+    // SOS (0xDA) or EOI (0xD9): keep rest of stream verbatim.
+    if (marker === 0xda || marker === 0xd9) {
+      parts.push(Buffer.from([0xff, marker]), buf.subarray(pos));
+      return Buffer.concat(parts);
+    }
+    // Standalone markers (RST0..RST7, TEM) have no length field.
+    if ((marker >= 0xd0 && marker <= 0xd7) || marker === 0x01) {
+      parts.push(Buffer.from([0xff, marker]));
+      continue;
+    }
+    if (pos + 2 > buf.length) throw badRequest("Invalid or corrupted JPEG image", { attachment: "Invalid image" });
+    const segLen = buf.readUInt16BE(pos);
+    if (segLen < 2 || pos + segLen > buf.length) {
+      throw badRequest("Invalid or corrupted JPEG image", { attachment: "Invalid image" });
+    }
+    // Strip APP1..APP15 (EXIF/GPS/XMP/IPTC) and COM (comments); keep APP0 (JFIF) and image frame/tables.
+    const strip = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+    if (!strip) {
+      parts.push(Buffer.from([0xff, marker]), buf.subarray(pos, pos + segLen));
+    }
+    pos += segLen;
+  }
+  return Buffer.concat(parts);
+}
+
+const PNG_DROP_CHUNKS = new Set(["eXIf", "tEXt", "zTXt", "iTXt", "tIME"]);
+
+function stripPngMetadata(buf: Buffer): Buffer {
+  const parts: Buffer[] = [buf.subarray(0, 8)]; // PNG signature
+  let pos = 8;
+  while (pos < buf.length) {
+    if (pos + 12 > buf.length) throw badRequest("Invalid or corrupted PNG image", { attachment: "Invalid image" });
+    const len = buf.readUInt32BE(pos);
+    const type = buf.subarray(pos + 4, pos + 8).toString("ascii");
+    const end = pos + 12 + len;
+    if (end > buf.length) throw badRequest("Invalid or corrupted PNG image", { attachment: "Invalid image" });
+    if (!PNG_DROP_CHUNKS.has(type)) {
+      parts.push(buf.subarray(pos, end));
+    }
+    pos = end;
+    if (type === "IEND") break;
+  }
+  return Buffer.concat(parts);
+}
+
+function stripWebpMetadata(buf: Buffer): Buffer {
+  if (buf.length < 12) throw badRequest("Invalid or corrupted WebP image", { attachment: "Invalid image" });
+  const chunks: Buffer[] = [];
+  let pos = 12;
+  while (pos < buf.length) {
+    if (pos + 8 > buf.length) throw badRequest("Invalid or corrupted WebP image", { attachment: "Invalid image" });
+    const fourCC = buf.subarray(pos, pos + 4).toString("ascii");
+    const size = buf.readUInt32LE(pos + 4);
+    const paddedSize = size + (size & 1);
+    const end = pos + 8 + paddedSize;
+    if (end > buf.length) throw badRequest("Invalid or corrupted WebP image", { attachment: "Invalid image" });
+    if (fourCC !== "EXIF" && fourCC !== "XMP ") {
+      const chunk = Buffer.from(buf.subarray(pos, end));
+      // Clear EXIF (bit 3 = 0x08) and XMP (bit 2 = 0x04) flags in VP8X extended header.
+      if (fourCC === "VP8X" && size >= 4) {
+        chunk[8] = chunk[8] & ~0x0c;
+      }
+      chunks.push(chunk);
+    }
+    pos = end;
+  }
+  const body = Buffer.concat(chunks);
+  const header = Buffer.alloc(12);
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(4 + body.length, 4);
+  header.write("WEBP", 8, "ascii");
+  return Buffer.concat([header, body]);
+}
+
+/** Removes EXIF/GPS/XMP/comment metadata so anonymous evidence photos cannot leak device/location details. */
+export function stripImageMetadata(buf: Buffer, image: DetectedImage): Buffer {
+  if (image.mime === "image/jpeg") return stripJpegMetadata(buf);
+  if (image.mime === "image/png") return stripPngMetadata(buf);
+  return stripWebpMetadata(buf);
+}
+
 export function sanitizeFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? "image";
   const cleaned = base
@@ -44,11 +134,12 @@ export async function validateUpload(file: File): Promise<ValidatedUpload> {
       { attachment: "Image too large" },
     );
   }
-  const buffer = Buffer.from(await file.arrayBuffer());
-  if (buffer.length > env().UPLOAD_MAX_BYTES)
+  const rawBuffer = Buffer.from(await file.arrayBuffer());
+  if (rawBuffer.length > env().UPLOAD_MAX_BYTES)
     throw badRequest("The image is too large.", { attachment: "Image too large" });
-  const image = detectImage(buffer);
+  const image = detectImage(rawBuffer);
   if (!image) throw badRequest("Only JPEG, PNG or WebP images are accepted.", { attachment: "Unsupported file type" });
+  const buffer = stripImageMetadata(rawBuffer, image);
   return { buffer, image, displayName: sanitizeFileName(file.name) };
 }
 

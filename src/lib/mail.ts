@@ -20,6 +20,26 @@ export interface MailTransport {
 
 export const DEV_MAIL_DIR = path.join(process.cwd(), "storage", "dev-mail");
 
+export function assertSafeEmailHeader(value: string, label: string): string {
+  if (/[\r\n\0]/.test(value)) {
+    throw new Error(`Invalid ${label}: newline characters are not permitted`);
+  }
+  return value.trim();
+}
+
+export function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function antiPhishingNotice(): string {
+  return `\n\n---\nOfficial portal: ${env().APP_URL}\nSecurity notice: Never share your password, OTP code, or password-reset link. CampusShield staff will never ask for them.`;
+}
+
 /** Development-only "mail catcher": writes messages to storage/dev-mail instead of sending. */
 const devTransport: MailTransport = {
   async send(msg) {
@@ -67,18 +87,20 @@ function transport(): MailTransport {
   return env().EMAIL_PROVIDER === "smtp" ? smtpTransport : devTransport;
 }
 
-/** Queue + attempt delivery. Never throws to callers: delivery problems are recorded, not hidden. */
+/** Queue + attempt delivery. Rejects header injection; records delivery outcomes honestly. */
 export async function sendMail(input: MailInput): Promise<{ id: string; status: "SENT" | "FAILED" }> {
+  const to = assertSafeEmailHeader(input.to, "recipient");
+  const subject = assertSafeEmailHeader(input.subject, "subject");
   const row = await prisma.notificationOutbox.create({
     data: {
       type: input.type,
-      recipient: input.to,
-      subject: input.subject,
+      recipient: to,
+      subject,
       body: input.sensitive ? "[sensitive content - delivered directly, not stored]" : input.body,
     },
   });
   try {
-    await transport().send({ to: input.to, subject: input.subject, body: input.body, from: env().EMAIL_FROM });
+    await transport().send({ to, subject, body: input.body, from: env().EMAIL_FROM });
     await prisma.notificationOutbox.update({
       where: { id: row.id },
       data: { status: "SENT", sentAt: new Date(), attemptCount: 1 },
@@ -112,7 +134,12 @@ export async function retryFailedMail(limit = 20): Promise<number> {
   let sent = 0;
   for (const r of rows) {
     try {
-      await transport().send({ to: r.recipient, subject: r.subject, body: r.body, from: env().EMAIL_FROM });
+      await transport().send({
+        to: assertSafeEmailHeader(r.recipient, "recipient"),
+        subject: assertSafeEmailHeader(r.subject, "subject"),
+        body: r.body,
+        from: env().EMAIL_FROM,
+      });
       await prisma.notificationOutbox.update({
         where: { id: r.id },
         data: { status: "SENT", sentAt: new Date(), attemptCount: { increment: 1 } },

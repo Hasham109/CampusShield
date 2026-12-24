@@ -5,7 +5,7 @@ import { sendMail } from "@/lib/mail";
 import { hashPassword } from "@/lib/password";
 import { randomToken } from "@/lib/crypto";
 import { badRequest, conflict, forbidden, notFound } from "./errors";
-import { normalizeEmail, requestPasswordReset, zodFields } from "./auth";
+import { issuePasswordSetupLink, normalizeEmail, zodFields } from "./auth";
 import { parsePaging, type Actor } from "./complaints";
 import { revokeAllSessions } from "./session";
 import type { Prisma } from "@prisma/client";
@@ -65,12 +65,14 @@ export async function assignComplaint(admin: Actor, complaintId: string, wardenI
 }
 
 // ---------------- UC-11 Users ----------------
-const wardenSchema = z.object({
-  name: z.string().trim().min(2, "Enter a name").max(100),
-  email: z.string().trim().email("Enter a valid email").max(254),
-  hostel: z.string().trim().max(100).optional().or(z.literal("")),
-  department: z.string().trim().max(100).optional().or(z.literal("")),
-});
+const wardenSchema = z
+  .object({
+    name: z.string().trim().min(2, "Enter a name").max(100),
+    email: z.string().trim().email("Enter a valid email").max(254),
+    hostel: z.string().trim().max(100).optional().or(z.literal("")),
+    department: z.string().trim().max(100).optional().or(z.literal("")),
+  })
+  .strict();
 
 export async function createWarden(admin: Actor, raw: unknown) {
   const p = wardenSchema.safeParse(raw);
@@ -97,7 +99,7 @@ export async function createWarden(admin: Actor, raw: unknown) {
     entityId: user.id,
     metadata: { role: "WARDEN" },
   });
-  await requestPasswordReset(email);
+  await issuePasswordSetupLink(user);
   return { id: user.id };
 }
 
@@ -109,6 +111,7 @@ export async function updateUserDetails(admin: Actor, userId: string, raw: unkno
       hostel: z.string().trim().max(100).optional(),
       department: z.string().trim().max(100).optional(),
     })
+    .strict()
     .safeParse(raw);
   if (!p.success) throw badRequest("Please fix the highlighted fields", zodFields(p.error));
   const u = await prisma.user.findUnique({ where: { id: userId } });
@@ -225,10 +228,12 @@ export const listActiveWardens = () =>
   });
 
 // ---------------- UC-11 Categories ----------------
-const categorySchema = z.object({
-  name: z.string().trim().min(2, "Enter a name").max(60),
-  description: z.string().trim().max(300).optional(),
-});
+const categorySchema = z
+  .object({
+    name: z.string().trim().min(2, "Enter a name").max(60),
+    description: z.string().trim().max(300).optional(),
+  })
+  .strict();
 
 export async function createCategory(admin: Actor, raw: unknown) {
   const p = categorySchema.safeParse(raw);
@@ -245,7 +250,7 @@ export async function createCategory(admin: Actor, raw: unknown) {
 
 export async function updateCategory(admin: Actor, id: string, raw: unknown & { isActive?: boolean }) {
   if (!uuid(id)) throw notFound();
-  const p = categorySchema.partial().extend({ isActive: z.boolean().optional() }).safeParse(raw);
+  const p = categorySchema.partial().extend({ isActive: z.boolean().optional() }).strict().safeParse(raw);
   if (!p.success) throw badRequest("Please fix the highlighted fields", zodFields(p.error));
   const exists = await prisma.category.findUnique({ where: { id } });
   if (!exists) throw notFound();
