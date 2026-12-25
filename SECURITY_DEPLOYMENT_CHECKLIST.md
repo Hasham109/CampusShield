@@ -18,7 +18,8 @@
 | `EMAIL_FROM` | Config | Authenticated sender identity matching SMTP domain, e.g. `CampusShield <no-reply@yourdomain>`. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` | Config | Authenticated transactional SMTP relay host, port (`587` STARTTLS or `465` SSL), and username. |
 | `SMTP_PASSWORD` | **Secret** | Dedicated app password or transactional SMTP API key (`Secret` type in Vercel). |
-| `SMTP_SECURE` | Config | `true` for port `465`, `false` for STARTTLS on port `587`. |
+| `SMTP_SECURE` | Config | `true` for port `465`, `false` for STARTTLS on port `587` (`TLSv1.2+` minimum enforced). |
+| `SMTP_REPLY_TO` | Config | Optional support/reply-to address (recommended when `EMAIL_FROM` is `no-reply@...`). |
 | `UPLOAD_MAX_BYTES` | Config | Default `5242880` (5 MB max). |
 | `OTP_TTL_SECONDS`, `OTP_MAX_ATTEMPTS` | Config | Defaults `300` (5 min) and `3` attempts. |
 | `PASSWORD_MAX_ATTEMPTS`, `PASSWORD_LOCK_MINUTES` | Config | Defaults `5` attempts and `15` min lock. |

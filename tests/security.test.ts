@@ -3,7 +3,7 @@ import { actor, makeCategory, makeUser, mails, PASSWORD, uniq } from "./helpers"
 import { prisma } from "@/lib/db";
 import { assertSameOrigin, authed, jsonBody } from "@/server/http";
 import { rateLimit } from "@/lib/ratelimit";
-import { assertSafeEmailHeader, sendMail } from "@/lib/mail";
+import { assertSafeEmailHeader, renderHtmlEmail, sendMail } from "@/lib/mail";
 import { stripImageMetadata, detectImage } from "@/server/attachments";
 import { createCaptcha } from "@/server/captcha";
 import { loginWithCaptcha } from "@/server/auth";
@@ -75,11 +75,21 @@ describe("Phase 1: CSRF origin & atomic/per-IP rate limiting", () => {
 });
 
 describe("Phase 2: anti-phishing, CRLF email defense & lockout notices", () => {
-  it("blocks CRLF header injection in email recipients and subjects", async () => {
+  it("blocks CRLF header injection and renders escaped multipart HTML OTP/reset emails", async () => {
     expect(() => assertSafeEmailHeader("user@uni.test\r\nBcc: spy@evil.test", "recipient")).toThrow();
     await expect(
       sendMail({ type: "TEST", to: "user@uni.test", subject: "Hi\nBcc: spy@evil.test", body: "hello" }),
     ).rejects.toThrow();
+
+    const otpHtml = renderHtmlEmail({
+      type: "OTP_REGISTRATION",
+      subject: "Verify <script>alert(1)</script>",
+      body: "Your CampusShield account verification code is 482913. <img src=x onerror=alert(1)>\n\n---\nOfficial portal: http://localhost:3000",
+    });
+    expect(otpHtml).toContain("482913");
+    expect(otpHtml).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(otpHtml).not.toContain("<script>");
+    expect(otpHtml).not.toContain("<img ");
   });
 
   it("includes official portal URL & anti-phishing notice and notifies on lockout", async () => {

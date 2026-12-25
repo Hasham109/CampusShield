@@ -11,8 +11,7 @@ export default function Page() {
         Security reminder: Never share your verification OTP code with anyone. CampusShield staff will never ask for it.
       </p>
       <p className="muted small">
-        Security reminder: Never share your verification OTP code with anyone. CampusShield staff will never ask for
-        it.
+        Security reminder: Never share your verification OTP code with anyone. CampusShield staff will never ask for it.
       </p>
     </div>
   );

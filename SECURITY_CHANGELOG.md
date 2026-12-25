@@ -24,9 +24,9 @@
   - Converted/introduced `.strict()` Zod schemas (`loginSchema`, `otpVerifySchema`, `resendOtpSchema`, `resetRequestSchema`, `resetConfirmSchema`) to reject unexpected properties.
   - Logged `RATE_LIMIT_EXCEEDED` audit events and triggered an `ACCOUNT_LOCKED` security notification email when 5 consecutive failed password attempts trigger a temporary 15-minute lockout (`PASSWORD_MAX_ATTEMPTS` / `PASSWORD_LOCK_MINUTES`).
   - Exported `issuePasswordSetupLink(user)` so `createWarden` (`src/server/admin.ts`) reliably sends initial Warden onboarding setup links without being dropped by public `forgot-password` throttles.
-- **Email CRLF Injection Guard & Anti-Phishing Copy (`src/lib/mail.ts`, `src/app/(public)/{login,register,forgot-password,reset-password}/page.tsx`):**
-  - Added `assertSafeEmailHeader()` rejecting `\r`, `\n`, and `\0` in recipient addresses and subjects.
-  - Added `escapeHtml()` and `antiPhishingNotice()` appended to authentication/security emails (showing the official domain and reminding users never to share passwords, OTPs, or reset links).
+- **Email CRLF Injection Guard, Multipart HTML & Anti-Phishing Copy (`src/lib/mail.ts`, `src/lib/env.ts`, `src/app/(public)/{login,register,forgot-password,reset-password}/page.tsx`):**
+  - Added `assertSafeEmailHeader()` rejecting `\r`, `\n`, and `\0` in recipient addresses, sender, `SMTP_REPLY_TO`, and subjects.
+  - Added `escapeHtml()`, `antiPhishingNotice()`, and `renderHtmlEmail()` to deliver clean XSS-escaped multipart (`text` + `html`) emails (highlighted OTP box, reset CTA button, official portal footer) with `TLSv1.2+` minimum, SMTP timeouts, `Auto-Submitted: auto-generated`, and `X-Entity-Ref-ID` per-message headers.
   - Updated public auth pages (`/login`, `/register`, `/forgot-password`, `/reset-password`) with anti-phishing reminders and aligned `/forgot-password` messaging with CAPTCHA sign-in.
 
 ### Phase 3 — API Input Guardrails, Error Safety & Upload Privacy (`AUD-04`, `AUD-05`, `AUD-07`)

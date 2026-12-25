@@ -13,6 +13,7 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   SMTP_SECURE: z.enum(["true", "false"]).optional(),
+  SMTP_REPLY_TO: z.string().email().optional().or(z.literal("")),
   UPLOAD_MAX_BYTES: z.coerce
     .number()
     .int()
