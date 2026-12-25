@@ -10,9 +10,6 @@ export default function Page() {
       <p className="muted small">
         Security reminder: Never share your verification OTP code with anyone. CampusShield staff will never ask for it.
       </p>
-      <p className="muted small">
-        Security reminder: Never share your verification OTP code with anyone. CampusShield staff will never ask for it.
-      </p>
     </div>
   );
 }
